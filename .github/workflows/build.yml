@@ -20,6 +20,9 @@ on:
       runner-overrides:
         description: "Optional JSON object mapping Nix system -> GitHub runner label(s)"
         type: string
+      extra-conf:
+        description: "Additional configuration appended to nix.conf (passed to nix-installer-action)"
+        type: string
   workflow_call:
     inputs: *inputs
     secrets:
@@ -39,6 +42,7 @@ jobs:
       - uses: Malix-Labs/CIX/.github/actions/nix-setup@main
         with:
           working_directory: ${{ inputs.working-directory }}
+          extra_conf: ${{ inputs.extra-conf }}
       - id: plan
         uses: Malix-Labs/CIX/.github/actions/cix-plan@main
         with:
@@ -64,6 +68,7 @@ jobs:
         with:
           reclaim: true
           working_directory: ${{ inputs.working-directory }}
+          extra_conf: ${{ inputs.extra-conf }}
       - uses: Malix-Labs/CIX/.github/actions/nix-build@main
         with:
           system: ${{ matrix.system }}

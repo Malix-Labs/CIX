@@ -8,6 +8,9 @@ inputs:
   working_directory:
     description: "Path to directory containing flake.nix"
     default: "."
+  extra_conf:
+    description: "Additional configuration appended to nix.conf (passed to nix-installer-action)"
+    default: ""
 
 runs:
   using: composite
@@ -15,6 +18,8 @@ runs:
     - if: ${{ fromJSON(inputs.reclaim) }}
       uses: Malix-Labs/GitHub-Action_Nix-Reclaim@v2.0.0
     - uses: DeterminateSystems/nix-installer-action@v22
+      with:
+        extra-conf: ${{ inputs.extra_conf }}
     - id: upstream-keys
       shell: bash
       env:
