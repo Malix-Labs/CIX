@@ -18,11 +18,11 @@ let
     else
       map (p: if lib.isString p then lib.splitString "." p else p) rawPaths;
 in
-if mode == "inventory" then
-  {
-    inherit lib paths;
-    inv = (evalLib.flake { targetFlake = flakeOutputs; }).inventory { safe = false; };
-  }
+if mode == "systems" then
+  evalLib.systems {
+    safe = false;
+    inherit paths;
+  } flakeOutputs
 else
   evalLib.select {
     safe = false;
