@@ -41,6 +41,8 @@
           ...
         }:
         let
+          inherit (pkgs) lib;
+
           runtimeEnv = {
             CIX_NIXPKGS_PATH = "${inputs.nixpkgs}";
             CIX_FLAKE_SCHEMAS_PATH = "${inputs.schemas-evaluator.inputs.flake-schemas}";
@@ -48,19 +50,18 @@
             CIX_SELECT_NIX = "${./nix/select.nix}";
           };
 
-          cix-plan = pkgs.writeShellApplication {
-            name = "cix-plan";
-            runtimeInputs = [ pkgs.jq ];
-            inherit runtimeEnv;
-            text = builtins.readFile ./scripts/cix-plan.sh;
-          };
+          mkCixApp =
+            name: runtimeInputs:
+            pkgs.writeShellApplication {
+              inherit name runtimeInputs runtimeEnv;
+              text = ''
+                ${lib.readFile ./scripts/common.bash}
+                ${lib.readFile (./scripts + "/${name}.bash")}
+              '';
+            };
 
-          cix-run = pkgs.writeShellApplication {
-            name = "cix-run";
-            runtimeInputs = [ inputs'.nix-fast-build.packages.default ];
-            inherit runtimeEnv;
-            text = builtins.readFile ./scripts/cix-run.sh;
-          };
+          cix-plan = mkCixApp "cix-plan" [ pkgs.jq ];
+          cix-run = mkCixApp "cix-run" [ inputs'.nix-fast-build.packages.default ];
         in
         {
           _module.args.pkgs = inputs'.nixpkgs.legacyPackages;

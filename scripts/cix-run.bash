@@ -1,43 +1,9 @@
-# shellcheck shell=bash
-SYSTEM=""
-PATHS_JSON="null"
-DRY_RUN="false"
-TARGET="."
+CIX_ALLOW_SYSTEM=1 CIX_ALLOW_DRY_RUN=1 cix_parse_args "$@"
 
-while [ "$#" -gt 0 ]; do
-	case "$1" in
-	--system)
-		SYSTEM="$2"
-		shift 2
-		;;
-	--paths)
-		PATHS_JSON="$2"
-		shift 2
-		;;
-	--dry-run)
-		DRY_RUN="true"
-		shift
-		;;
-	--)
-		shift
-		if [ "$#" -gt 0 ]; then
-			TARGET="$1"
-			shift
-		fi
-		;;
-	*)
-		TARGET="$1"
-		shift
-		;;
-	esac
-done
-
-if [ -z "$SYSTEM" ]; then
-	SYSTEM=$(nix config show system)
+if [ -z "$CIX_SYSTEM" ]; then
+	CIX_SYSTEM=$(nix config show system)
+	export CIX_SYSTEM
 fi
-
-export CIX_SYSTEM="$SYSTEM"
-export CIX_PATHS_JSON="$PATHS_JSON"
 
 SELECT_EXPR='flake:
   import (builtins.getEnv "CIX_SELECT_NIX") {
@@ -50,12 +16,12 @@ SELECT_EXPR='flake:
   }'
 
 EXTRA_ARGS=()
-if [ "$DRY_RUN" = "true" ]; then
+if [ "$CIX_DRY_RUN" = "true" ]; then
 	EXTRA_ARGS+=(--dry-run)
 fi
 
 nix-fast-build \
-	--flake "$TARGET" \
+	--flake "$CIX_TARGET" \
 	--select "$SELECT_EXPR" \
 	--impure \
 	--skip-cached \
