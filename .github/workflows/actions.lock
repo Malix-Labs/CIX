@@ -8,13 +8,13 @@ workflows:
         - 'determinatesystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25'
         - 'malix-labs/github-action_load-secret-env@v1.0.0'
         - 'malix-labs/github-action_nix-reclaim@v2.0.0'
-        - 'mic92/hestia@dfed9ced335d28978ba74e513939a10db1f71025'
+        - 'mic92/hestia@v3.2.0'
     '.github/workflows/check.yml':
         - 'actions/checkout@v7.0.1'
         - 'determinatesystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25'
         - 'malix-labs/github-action_load-secret-env@v1.0.0'
         - 'malix-labs/github-action_nix-reclaim@v2.0.0'
-        - 'mic92/hestia@dfed9ced335d28978ba74e513939a10db1f71025'
+        - 'mic92/hestia@v3.2.0'
     '.github/workflows/hestia-gc.yml':
         - 'mic92/hestia@v3.2.0'
     '.github/workflows/release-assets.yml':
@@ -22,14 +22,14 @@ workflows:
         - 'determinatesystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25'
         - 'malix-labs/github-action_load-secret-env@v1.0.0'
         - 'malix-labs/github-action_nix-reclaim@v2.0.0'
-        - 'mic92/hestia@dfed9ced335d28978ba74e513939a10db1f71025'
+        - 'mic92/hestia@v3.2.0'
     '.github/workflows/release.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/create-github-app-token@v3.4.0'
         - 'determinatesystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25'
         - 'malix-labs/github-action_load-secret-env@v1.0.0'
         - 'malix-labs/github-action_nix-reclaim@v2.0.0'
-        - 'mic92/hestia@dfed9ced335d28978ba74e513939a10db1f71025'
+        - 'mic92/hestia@v3.2.0'
     '.github/workflows/remplate.yml': []
     '.github/workflows/self-checks.yml':
         - 'actions/checkout@v7.0.1'
@@ -72,11 +72,6 @@ dependencies:
         commit: 'sha1-6c39eb9fbd3a096ccebfa39eda0e49e4992967c0'
         owner_id: 76160668
         repo_id: 1333396702
-    'mic92/hestia@dfed9ced335d28978ba74e513939a10db1f71025':
-        ref: 'v3.1.0'
-        commit: 'sha1-dfed9ced335d28978ba74e513939a10db1f71025'
-        owner_id: 96200
-        repo_id: 1255744972
     'mic92/hestia@v3.2.0':
         ref: 'v3.2.0'
         commit: 'sha1-3810628b712e04690a9b526954d6036ed3240410'
