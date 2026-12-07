@@ -1,0 +1,66 @@
+name: "Build"
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: "Path to directory containing flake.nix"
+        type: string
+        default: "."
+      systems:
+        description: "Optional comma-separated Nix systems filter (empty = auto-detect)"
+        type: string
+        default: ""
+      paths:
+        description: "Optional JSON array of schema paths to select (empty = all)"
+        type: string
+        default: ""
+      runner-overrides:
+        description: "Optional JSON object mapping Nix system -> GitHub runner label(s)"
+        type: string
+        default: "{}"
+    secrets:
+      token:
+        description: "Optional auth token for external access"
+        required: false
+
+jobs:
+  plan:
+    name: "Plan"
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    env:
+      GITHUB_TOKEN: ${{ secrets.token || github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Malix-Labs/CIX/.github/actions/nix-setup@main
+      - id: plan
+        uses: Malix-Labs/CIX/.github/actions/cix-plan@main
+        with:
+          working_directory: ${{ inputs.working-directory }}
+          systems: ${{ inputs.systems }}
+          paths: ${{ inputs.paths }}
+          runner_overrides: ${{ inputs.runner-overrides }}
+
+  toplevel:
+    name: "Build (${{ matrix.system }})"
+    needs: plan
+    if: needs.plan.outputs.matrix != '{"include":[]}'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.runs-on }}
+    # Recommended, optional: grant `actions: read` in caller jobs for upfront Hestia pack verification.
+    env:
+      GITHUB_TOKEN: ${{ secrets.token || github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Malix-Labs/CIX/.github/actions/nix-setup@main
+        with:
+          reclaim: true
+      - uses: Malix-Labs/CIX/.github/actions/nix-build@main
+        with:
+          system: ${{ matrix.system }}
+          paths: ${{ inputs.paths }}
+          working_directory: ${{ inputs.working-directory }}

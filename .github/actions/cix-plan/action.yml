@@ -1,0 +1,66 @@
+name: "CIX Plan"
+description: "Detects target Nix systems in a flake and builds a GitHub Actions runner matrix"
+inputs:
+  working_directory:
+    description: "Path to directory containing flake.nix"
+    default: "."
+  systems:
+    description: "Optional comma-separated Nix systems filter (empty = auto-detect)"
+    default: ""
+  paths:
+    description: "Optional JSON array of schema paths to select (empty = all)"
+    default: ""
+  runner_overrides:
+    description: "Optional JSON object mapping Nix system -> GitHub runner label(s)"
+    default: "{}"
+
+outputs:
+  matrix:
+    description: "JSON matrix object ({ include: [...] })"
+    value: ${{ steps.plan.outputs.matrix }}
+
+runs:
+  using: composite
+  steps:
+    - id: plan
+      shell: bash
+      env:
+        WORKING_DIR: ${{ inputs.working_directory }}
+        SYSTEMS_CSV: ${{ inputs.systems }}
+        PATHS_JSON: ${{ inputs.paths }}
+        RUNNER_OVERRIDES: ${{ inputs.runner_overrides }}
+      run: |
+        ARGS=()
+        if [ -n "$PATHS_JSON" ]; then
+          ARGS+=(--paths "$PATHS_JSON")
+        fi
+        if [ -n "$SYSTEMS_CSV" ]; then
+          ARGS+=(--systems "$SYSTEMS_CSV")
+        fi
+        ARGS+=("${WORKING_DIR:-.}")
+
+        DETECTED=$(nix run "${{ github.action_path }}/../../..#cix-plan" -- "${ARGS[@]}")
+
+        DEFAULT_RUNNERS='{
+          "x86_64-linux": "ubuntu-latest",
+          "aarch64-linux": "ubuntu-26.04-arm",
+          "aarch64-darwin": "macos-latest"
+        }'
+
+        OVERRIDES="${RUNNER_OVERRIDES:-{}}"
+        MATRIX=$(jq -cn \
+          --argjson systems "$DETECTED" \
+          --argjson defaults "$DEFAULT_RUNNERS" \
+          --argjson overrides "$OVERRIDES" '
+          ($defaults + $overrides) as $runners
+          | {
+              include: [
+                $systems[] as $sys
+                | select($runners[$sys] != null and $runners[$sys] != false)
+                | { system: $sys, "runs-on": $runners[$sys] }
+              ]
+            }
+        ')
+
+        echo "Planned matrix: $MATRIX"
+        echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"

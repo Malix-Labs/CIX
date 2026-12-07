@@ -1,0 +1,40 @@
+name: "Nix Build"
+description: "Builds or dry-runs flake outputs using CIX (pinned nix-fast-build + schemas-evaluator)"
+inputs:
+  dry_run:
+    description: "Whether to run a dry-run check"
+    default: "false"
+  system:
+    description: "Target Nix system to select (defaults to the current host system)"
+    default: ""
+  paths:
+    description: "Optional JSON array of schema paths to select (empty = all)"
+    default: ""
+  working_directory:
+    description: "Path to directory containing flake.nix"
+    default: "."
+
+runs:
+  using: composite
+  steps:
+    - name: "cix-run"
+      shell: bash
+      env:
+        TARGET_SYSTEM: ${{ inputs.system }}
+        PATHS_JSON: ${{ inputs.paths }}
+        DRY_RUN: ${{ inputs.dry_run }}
+        WORKING_DIR: ${{ inputs.working_directory }}
+      run: |
+        ARGS=()
+        if [ -n "$TARGET_SYSTEM" ]; then
+          ARGS+=(--system "$TARGET_SYSTEM")
+        fi
+        if [ -n "$PATHS_JSON" ]; then
+          ARGS+=(--paths "$PATHS_JSON")
+        fi
+        if [ "$DRY_RUN" = "true" ]; then
+          ARGS+=(--dry-run)
+        fi
+        ARGS+=("${WORKING_DIR:-.}")
+
+        nix run "${{ github.action_path }}/../../..#cix-run" -- "${ARGS[@]}"
