@@ -23,6 +23,10 @@ on:
       extra-conf:
         description: "Additional configuration appended to nix.conf (passed to nix-installer-action)"
         type: string
+      impure-env:
+        description: "Space-separated env var names to forward to Nix FOD builders via impure-env (empty = none)"
+        type: string
+        default: "GITHUB_TOKEN"
   workflow_call:
     inputs: *inputs
     secrets:
@@ -74,3 +78,4 @@ jobs:
           system: ${{ matrix.system }}
           paths: ${{ inputs.paths }}
           working_directory: ${{ inputs.working-directory }}
+          impure_env: ${{ inputs.impure-env }}

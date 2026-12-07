@@ -26,6 +26,10 @@ on:
       extra-conf:
         description: "Additional configuration appended to nix.conf (passed to nix-installer-action)"
         type: string
+      impure-env:
+        description: "Space-separated env var names to forward to Nix FOD builders via impure-env (empty = none)"
+        type: string
+        default: "GITHUB_TOKEN"
   workflow_call:
     inputs: *inputs
     secrets:
@@ -87,7 +91,19 @@ jobs:
       - name: "Flake Check"
         env:
           WORKING_DIR: ${{ inputs.working-directory || '.' }}
-        run: nix flake check --accept-flake-config "$WORKING_DIR"
+          IMPURE_ENV: ${{ inputs.impure-env }}
+        run: |
+          impure_pairs=()
+          for name in $IMPURE_ENV; do
+            val="${!name:-}"
+            if [ -n "$val" ]; then
+              impure_pairs+=("${name}=${val}")
+            fi
+          done
+          if [ "${#impure_pairs[@]}" -gt 0 ]; then
+            export NIX_CONFIG="${NIX_CONFIG:+${NIX_CONFIG}$'\n'}impure-env = ${impure_pairs[*]}"
+          fi
+          nix flake check --accept-flake-config "$WORKING_DIR"
       - name: "Dry-run Build"
         uses: Malix-Labs/CIX/.github/actions/nix-build@main
         with:
@@ -95,3 +111,4 @@ jobs:
           system: ${{ matrix.system }}
           paths: ${{ inputs.paths }}
           working_directory: ${{ inputs.working-directory }}
+          impure_env: ${{ inputs.impure-env }}

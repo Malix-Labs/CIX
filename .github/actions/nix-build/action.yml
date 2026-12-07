@@ -13,6 +13,9 @@ inputs:
   working_directory:
     description: "Path to directory containing flake.nix"
     default: "."
+  impure_env:
+    description: "Space-separated env var names to forward to Nix FOD builders via impure-env (empty = none)"
+    default: "GITHUB_TOKEN"
 
 runs:
   using: composite
@@ -24,8 +27,9 @@ runs:
         PATHS_JSON: ${{ inputs.paths }}
         DRY_RUN: ${{ inputs.dry_run }}
         WORKING_DIR: ${{ inputs.working_directory }}
+        IMPURE_ENV: ${{ inputs.impure_env }}
       run: |
-        ARGS=()
+        ARGS=(--impure-env "$IMPURE_ENV")
         if [ -n "$TARGET_SYSTEM" ]; then
           ARGS+=(--system "$TARGET_SYSTEM")
         fi

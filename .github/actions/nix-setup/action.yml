@@ -19,7 +19,10 @@ runs:
       uses: Malix-Labs/GitHub-Action_Nix-Reclaim@v2.0.0
     - uses: DeterminateSystems/nix-installer-action@v22
       with:
-        extra-conf: ${{ inputs.extra_conf }}
+        github-token: ${{ env.GITHUB_TOKEN || github.token }}
+        extra-conf: |
+          extra-experimental-features = configurable-impure-env
+          ${{ inputs.extra_conf }}
     - id: upstream-keys
       shell: bash
       env:
