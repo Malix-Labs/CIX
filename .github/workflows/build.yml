@@ -37,6 +37,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: Malix-Labs/CIX/.github/actions/nix-setup@main
+        with:
+          working_directory: ${{ inputs.working-directory }}
       - id: plan
         uses: Malix-Labs/CIX/.github/actions/cix-plan@main
         with:
@@ -61,6 +63,7 @@ jobs:
       - uses: Malix-Labs/CIX/.github/actions/nix-setup@main
         with:
           reclaim: true
+          working_directory: ${{ inputs.working-directory }}
       - uses: Malix-Labs/CIX/.github/actions/nix-build@main
         with:
           system: ${{ matrix.system }}
