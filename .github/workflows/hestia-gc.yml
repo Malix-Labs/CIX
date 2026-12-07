@@ -28,10 +28,4 @@ jobs:
     permissions:
       actions: write
     steps:
-      - name: "Download hestia v3.1.0"
-        env:
-          GH_TOKEN: ${{ secrets.token || github.token }}
-        run: gh release download v3.1.0 -R Mic92/hestia -p 'hestia-x86_64-linux' -O "$RUNNER_TEMP/hestia" && chmod +x "$RUNNER_TEMP/hestia"
-      - uses: Malix-Labs/hestia/gc@feat/gc-action
-        with:
-          binary: ${{ runner.temp }}/hestia
+      - uses: Mic92/hestia/gc@v3
