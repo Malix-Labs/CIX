@@ -52,17 +52,28 @@
             CIX_RUN_NIX = "${./nix/run.nix}";
           };
 
+          wrapperArgs = lib.concatLists (
+            lib.mapAttrsToList (k: v: [
+              "--set"
+              k
+              v
+            ]) runtimeEnv
+          );
+
           mkCixApp =
             name: runtimeInputs:
-            pkgs.writeShellApplication {
-              inherit name runtimeInputs runtimeEnv;
-              text = ''
-                ${lib.readFile ./scripts/common.bash}
-                ${lib.readFile (./scripts + "/${name}.bash")}
-              '';
-            };
+            pkgs.writers.writeNuBin name {
+              makeWrapperArgs =
+                wrapperArgs
+                ++ lib.optionals (runtimeInputs != [ ]) [
+                  "--prefix"
+                  "PATH"
+                  ":"
+                  (lib.makeBinPath runtimeInputs)
+                ];
+            } (lib.readFile (./scripts + "/${name}.nu"));
 
-          cix-plan = mkCixApp "cix-plan" [ pkgs.jq ];
+          cix-plan = mkCixApp "cix-plan" [ ];
           cix-run = mkCixApp "cix-run" [ inputs'.nix-fast-build.packages.default ];
         in
         {
@@ -72,8 +83,6 @@
             nixfmt.enable = true;
             deadnix.enable = true;
             statix.enable = true;
-            shellcheck.enable = true;
-            shfmt.enable = true;
           };
 
           packages = {
