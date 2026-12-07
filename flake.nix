@@ -16,8 +16,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    nix-fast-build.url = "github:Malix-Labs/nix-fast-build/malix";
-
     git-hooks = {
       url = "github:cachix/git-hooks.nix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -61,7 +59,7 @@
             };
 
           cix-plan = mkCixApp "cix-plan" [ pkgs.jq ];
-          cix-run = mkCixApp "cix-run" [ inputs'.nix-fast-build.packages.default ];
+          cix-run = mkCixApp "cix-run" [ pkgs.nix-fast-build ];
         in
         {
           _module.args.pkgs = inputs'.nixpkgs.legacyPackages;
