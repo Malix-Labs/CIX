@@ -1,0 +1,37 @@
+name: "Hestia Cache GC"
+
+on:
+  workflow_run:
+    workflows: ["Build"]
+    types: [completed]
+  schedule:
+    - cron: "0 0 * * 1,4"
+  workflow_dispatch:
+  workflow_call:
+    secrets:
+      token:
+        description: "Optional auth token"
+
+concurrency:
+  group: hestia-gc
+  cancel-in-progress: false
+
+jobs:
+  gc:
+    name: "Garbage Collect Hestia Cache"
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == github.event.repository.default_branch)
+    # Note: workflow_call callers must grant `actions: write`.
+    permissions:
+      actions: write
+    steps:
+      - name: "Download hestia v3.1.0"
+        env:
+          GH_TOKEN: ${{ secrets.token || github.token }}
+        run: gh release download v3.1.0 -R Mic92/hestia -p 'hestia-x86_64-linux' -O "$RUNNER_TEMP/hestia" && chmod +x "$RUNNER_TEMP/hestia"
+      - uses: Malix-Labs/hestia/gc@feat/gc-action
+        with:
+          binary: ${{ runner.temp }}/hestia
