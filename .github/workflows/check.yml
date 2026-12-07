@@ -30,8 +30,8 @@ on:
         description: "Optional auth token for external access"
 
 jobs:
-  plan:
-    name: "Plan"
+  prepare:
+    name: "Prepare"
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
@@ -39,6 +39,19 @@ jobs:
       GITHUB_TOKEN: ${{ secrets.token || github.token }}
     steps:
       - uses: actions/checkout@v7
+      - name: &flake-checker-name "Flake Checker"
+        if: inputs.nixpkgs-keys != ''
+        uses: &flake-checker-action DeterminateSystems/flake-checker-action@v14
+        with:
+          flake-lock-path: &flake-lock-path "${{ inputs.working-directory || '.' }}/flake.lock"
+          fail-mode: &fail-mode true
+          nixpkgs-keys: ${{ inputs.nixpkgs-keys }}
+      - name: *flake-checker-name
+        if: inputs.nixpkgs-keys == ''
+        uses: *flake-checker-action
+        with:
+          flake-lock-path: *flake-lock-path
+          fail-mode: *fail-mode
       - uses: Malix-Labs/CIX/.github/actions/nix-setup@main
       - id: plan
         uses: Malix-Labs/CIX/.github/actions/cix-plan@main
@@ -50,11 +63,11 @@ jobs:
 
   check:
     name: "Check (${{ matrix.system }})"
-    needs: plan
-    if: needs.plan.outputs.matrix != '{"include":[]}'
+    needs: prepare
+    if: needs.prepare.outputs.matrix != '{"include":[]}'
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
     runs-on: ${{ matrix.runs-on }}
     # Recommended, optional: grant `actions: read` in caller jobs for upfront Hestia pack verification.
     env:
@@ -62,19 +75,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: Malix-Labs/CIX/.github/actions/nix-setup@main
-      - name: &flake-checker-name "Flake Checker"
-        if: runner.os == 'Linux' && inputs.nixpkgs-keys != ''
-        uses: &flake-checker-action DeterminateSystems/flake-checker-action@v14
-        with:
-          flake-lock-path: &flake-lock-path "${{ inputs.working-directory || '.' }}/flake.lock"
-          fail-mode: &fail-mode true
-          nixpkgs-keys: ${{ inputs.nixpkgs-keys }}
-      - name: *flake-checker-name
-        if: runner.os == 'Linux' && inputs.nixpkgs-keys == ''
-        uses: *flake-checker-action
-        with:
-          flake-lock-path: *flake-lock-path
-          fail-mode: *fail-mode
       - name: "Flake Check"
         env:
           WORKING_DIR: ${{ inputs.working-directory || '.' }}
