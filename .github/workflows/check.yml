@@ -64,7 +64,7 @@ jobs:
   check:
     name: "Check (${{ matrix.system }})"
     needs: prepare
-    if: needs.prepare.outputs.matrix != '{"include":[]}'
+    if: fromJSON(needs.prepare.outputs.matrix).include[0] != null
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}

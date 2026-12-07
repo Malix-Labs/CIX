@@ -48,7 +48,7 @@ jobs:
   toplevel:
     name: "Build (${{ matrix.system }})"
     needs: plan
-    if: needs.plan.outputs.matrix != '{"include":[]}'
+    if: fromJSON(needs.plan.outputs.matrix).include[0] != null
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
