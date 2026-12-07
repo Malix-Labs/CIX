@@ -48,6 +48,8 @@
             CIX_FLAKE_SCHEMAS_PATH = "${inputs.schemas-evaluator.inputs.flake-schemas}";
             CIX_SCHEMAS_EVALUATOR_PATH = "${inputs.schemas-evaluator}";
             CIX_SELECT_NIX = "${./nix/select.nix}";
+            CIX_PLAN_NIX = "${./nix/plan.nix}";
+            CIX_RUN_NIX = "${./nix/run.nix}";
           };
 
           mkCixApp =
