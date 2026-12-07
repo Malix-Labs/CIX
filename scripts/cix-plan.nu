@@ -12,7 +12,7 @@ def main [
   $env.CIX_FLAKE_REF = $flake_ref
   $env.CIX_PATHS_JSON = if ($paths | is-empty) { "null" } else { $paths }
 
-  let raw = (nix eval --impure --json --file $env.CIX_PLAN_NIX | from json)
+  let raw = (nix eval --impure --json --option accept-flake-config true --file $env.CIX_PLAN_NIX | from json)
   let filtered = if ($systems | is-empty) {
     $raw
   } else {

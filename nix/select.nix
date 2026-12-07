@@ -1,6 +1,7 @@
 {
   flakeOutputs,
   system ? null,
+  mode ? "select",
 }:
 let
   nixpkgs = builtins.getFlake ("path:" + builtins.getEnv "CIX_NIXPKGS_PATH");
@@ -17,10 +18,13 @@ let
     else
       map (p: if lib.isString p then lib.splitString "." p else p) rawPaths;
 in
-{
-  inherit lib;
-  drvs = evalLib.select {
+if mode == "inventory" then
+  {
+    inherit lib paths;
+    inv = (evalLib.flake { targetFlake = flakeOutputs; }).inventory { safe = false; };
+  }
+else
+  evalLib.select {
     safe = false;
     inherit system paths;
-  } flakeOutputs;
-}
+  } flakeOutputs
