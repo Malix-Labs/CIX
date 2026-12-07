@@ -10,19 +10,15 @@ on:
       systems:
         description: "Optional comma-separated Nix systems filter (empty = auto-detect)"
         type: string
-        default: ""
       paths:
         description: "Optional JSON array of schema paths to select (empty = all)"
         type: string
-        default: ""
       runner-overrides:
         description: "Optional JSON object mapping Nix system -> GitHub runner label(s)"
         type: string
-        default: "{}"
     secrets:
       token:
         description: "Optional auth token for external access"
-        required: false
 
 jobs:
   plan:
