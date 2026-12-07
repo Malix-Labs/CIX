@@ -292,11 +292,11 @@
         "systems": "systems"
       },
       "locked": {
-        "lastModified": 1796612305,
-        "narHash": "sha256-iY7rS86bqfUSmyZVPEU0LefWoh3BYr4lQWycm8lWwG0=",
+        "lastModified": 1796612494,
+        "narHash": "sha256-X1C9qFP3GBeDlT2c5h3MaL9Pgct1ZvKU8T0QlI+rL1Q=",
         "owner": "Malix-Labs",
         "repo": "Nix_Schemas-Evaluator",
-        "rev": "97c8e914601e6db9fc39c0b2977b0745954afcea",
+        "rev": "791bf19bfe48daa0078bb683026fb4f410b74052",
         "type": "github"
       },
       "original": {
