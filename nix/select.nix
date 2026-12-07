@@ -1,26 +1,26 @@
 {
-  nixpkgsPath,
-  flakeSchemasPath,
-  schemasEvaluatorPath,
   flakeOutputs,
   system ? null,
-  pathsJson ? "",
 }:
 let
-  nixpkgs = builtins.getFlake "path:${nixpkgsPath}";
+  nixpkgs = builtins.getFlake ("path:" + builtins.getEnv "CIX_NIXPKGS_PATH");
   inherit (nixpkgs) lib;
-  flake-schemas = builtins.getFlake "path:${flakeSchemasPath}";
-  evalLib = import "${schemasEvaluatorPath}/lib" {
+  flake-schemas = builtins.getFlake ("path:" + builtins.getEnv "CIX_FLAKE_SCHEMAS_PATH");
+  evalLib = import (builtins.getEnv "CIX_SCHEMAS_EVALUATOR_PATH" + "/lib") {
     inherit nixpkgs flake-schemas;
   };
-  rawPaths = if pathsJson == "" || pathsJson == "null" then null else builtins.fromJSON pathsJson;
+  pathsEnv = builtins.getEnv "CIX_PATHS_JSON";
+  rawPaths = if pathsEnv == "" || pathsEnv == "null" then null else builtins.fromJSON pathsEnv;
   paths =
     if rawPaths == null then
       null
     else
       map (p: if lib.isString p then lib.splitString "." p else p) rawPaths;
 in
-evalLib.select {
-  safe = false;
-  inherit system paths;
-} flakeOutputs
+{
+  inherit lib;
+  drvs = evalLib.select {
+    safe = false;
+    inherit system paths;
+  } flakeOutputs;
+}
