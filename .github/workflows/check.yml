@@ -1,6 +1,10 @@
 name: "Checks"
 
 on:
+  push:
+    branches:
+      - main
+  pull_request:
   workflow_call:
     inputs:
       working-directory:
@@ -71,7 +75,7 @@ jobs:
           fail-mode: *fail-mode
       - name: "Flake Check"
         env:
-          WORKING_DIR: ${{ inputs.working-directory }}
+          WORKING_DIR: ${{ inputs.working-directory || '.' }}
         run: nix flake check --accept-flake-config "$WORKING_DIR"
       - name: "Dry-run Build"
         uses: Malix-Labs/CIX/.github/actions/nix-build@main
