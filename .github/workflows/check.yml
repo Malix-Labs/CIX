@@ -5,8 +5,8 @@ on:
     branches:
       - main
   pull_request:
-  workflow_call:
-    inputs:
+  workflow_dispatch:
+    inputs: &inputs
       working-directory:
         description: "Path to directory containing flake.nix"
         type: string
@@ -23,6 +23,8 @@ on:
       nixpkgs-keys:
         description: "Nixpkgs inputs to check"
         type: string
+  workflow_call:
+    inputs: *inputs
     secrets:
       token:
         description: "Optional auth token for external access"
