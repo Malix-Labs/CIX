@@ -8,18 +8,17 @@ def main [
 ] {
   let impure_pairs = (
     $impure_env
-    | str trim
     | lines
     | each { split row ' ' }
     | flatten
-    | where {|entry| not ($entry | is-empty) }
+    | where { is-not-empty }
     | each {|entry|
       if ($entry | str contains "=") {
         let parts = ($entry | split row -n 2 "=")
         if ($parts.0 | is-empty) {
           error make { msg: $"Invalid impure-env entry \(missing name\): ($entry)" }
         }
-        if not ($parts.1 | is-empty) { $"($parts.0)=($parts.1)" }
+        if ($parts.1 | is-not-empty) { $"($parts.0)=($parts.1)" }
       } else {
         let parts = if ($entry | str contains ":") {
           $entry | split row -n 2 ":"
@@ -29,17 +28,16 @@ def main [
         if ($parts.0 | is-empty) or ($parts.1 | is-empty) {
           error make { msg: $"Invalid impure-env entry: ($entry)" }
         }
-        let val = ($env | get -o $parts.1 | default "")
-        if not ($val | is-empty) { $"($parts.0)=($val)" }
+        let val = ($env | get -o $parts.1)
+        if ($val | is-not-empty) { $"($parts.0)=($val)" }
       }
     }
     | compact
   )
 
-  if not ($impure_pairs | is-empty) {
+  if ($impure_pairs | is-not-empty) {
     let line = $"impure-env = ($impure_pairs | str join ' ')"
-    let existing = ($env | get -o NIX_CONFIG | default "")
-    $env.NIX_CONFIG = if ($existing | is-empty) { $line } else { $"($existing)\n($line)" }
+    $env.NIX_CONFIG = ([$env.NIX_CONFIG? $line] | where { is-not-empty } | str join "\n")
   }
 
   if $check {

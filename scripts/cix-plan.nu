@@ -4,14 +4,11 @@ def main [
   --systems: string = ""
 ] {
   let is_dir = ($target | path exists) and (($target | path type) == "dir")
-  let flake_ref = if $is_dir {
-    $"path:($target | path expand)"
-  } else {
-    $target
-  }
+  let abs_dir = if $is_dir { $target | path expand } else { "" }
+  let flake_ref = if $is_dir { $"path:($abs_dir)" } else { $target }
 
-  let extra_features = if $is_dir and ($target | path join "flake.nix" | path exists) {
-    $env.CIX_FLAKE_NIX = ($target | path expand | path join "flake.nix")
+  let extra_features = if $is_dir and ($abs_dir | path join "flake.nix" | path exists) {
+    $env.CIX_FLAKE_NIX = ($abs_dir | path join "flake.nix")
     $env.CIX_NIX_CONFIG_ATTRS = "extra-experimental-features experimental-features"
     (nix eval --impure --raw --file $env.CIX_NIX_CONFIG_NIX | str trim)
   } else {
