@@ -71,8 +71,6 @@ Garbage-collects the `Mic92/hestia` GitHub Actions cache on schedule,
   with optional `extra_args` passed through to `nix-fast-build`.
 - `nix-check` (`.github/actions/nix-check`): runs `cix-run --check`
   (`nix flake check --accept-flake-config`).
-- `load-secret-env` (`.github/actions/load-secret-env`): masks, exports to
-  `GITHUB_ENV`, and outputs keys from a `KEY=VALUE` string.
 
 ## CLI Apps
 
