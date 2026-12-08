@@ -48,7 +48,7 @@ jobs:
     env:
       GITHUB_TOKEN: ${{ secrets.token || github.token }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
       - uses: Malix-Labs/CIX/.github/actions/nix-setup@main
         with:
           working_directory: ${{ inputs.working-directory }}
@@ -73,7 +73,7 @@ jobs:
     env:
       GITHUB_TOKEN: ${{ secrets.token || github.token }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
       - uses: Malix-Labs/CIX/.github/actions/nix-setup@main
         with:
           reclaim: true

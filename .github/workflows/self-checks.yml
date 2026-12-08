@@ -28,7 +28,7 @@ jobs:
     name: "Integration Tests"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
       - uses: DeterminateSystems/nix-installer-action@v22
       - name: "Verify cix-plan & nix-config.nix"
         run: |
