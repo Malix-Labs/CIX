@@ -1,3 +1,13 @@
+export def filter-systems [raw: list<string>, systems: string] {
+  let filtered = if ($systems | is-empty) {
+    $raw
+  } else {
+    let allowed = ($systems | split row "," | each { str trim } | where { is-not-empty })
+    $raw | where { |s| $s in $allowed }
+  }
+  $filtered | sort
+}
+
 def main [
   target: string = "."
   --paths: string = ""
@@ -25,12 +35,5 @@ def main [
   }
 
   let raw = (nix eval --impure --json --option accept-flake-config true ...$extra_args --file $env.CIX_PLAN_NIX | from json)
-  let filtered = if ($systems | is-empty) {
-    $raw
-  } else {
-    let allowed = ($systems | split row "," | each { str trim } | where { is-not-empty })
-    $raw | where { |s| $s in $allowed }
-  }
-
-  $filtered | sort | to json --raw
+  filter-systems $raw $systems | to json --raw
 }

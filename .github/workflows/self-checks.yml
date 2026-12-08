@@ -23,3 +23,24 @@ jobs:
     with:
       systems: "x86_64-linux"
     secrets: inherit
+
+  integration:
+    name: "Integration Tests"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: DeterminateSystems/nix-installer-action@v22
+      - name: "Verify cix-plan & nix-config.nix"
+        run: |
+          [ "$(nix run .#cix-plan -- --systems x86_64-linux .)" = '["x86_64-linux"]' ]
+          [ "$(nix run .#cix-plan -- --paths '["packages"]' --systems aarch64-linux .)" = '["aarch64-linux"]' ]
+          tmp=$(mktemp -d)
+          printf '%s\n' '{ nixConfig.extra-experimental-features = [ "pipe-operators" ]; outputs = _: {}; }' > "$tmp/flake.nix"
+          CIX_FLAKE_NIX="$tmp/flake.nix" CIX_NIX_CONFIG_ATTRS="extra-experimental-features" \
+            nix eval --impure --raw --file nix/nix-config.nix | grep -qx "pipe-operators"
+          printf '%s\n' '{ broken syntax' > "$tmp/flake.nix"
+          if nix run .#cix-plan -- "$tmp" 2>/dev/null; then
+            echo "Expected cix-plan to fail on broken flake.nix" >&2
+            exit 1
+          fi
+          rm -rf "$tmp"

@@ -1,12 +1,5 @@
-def main [
-  target: string = "."
-  --system: string = ""
-  --paths: string = ""
-  --impure-env: string = "GITHUB_TOKEN"
-  --dry-run
-  --check
-] {
-  let impure_pairs = (
+export def resolve-impure-env [impure_env: string] {
+  (
     $impure_env
     | lines
     | each { split row ' ' }
@@ -34,6 +27,17 @@ def main [
     }
     | compact
   )
+}
+
+def main [
+  target: string = "."
+  --system: string = ""
+  --paths: string = ""
+  --impure-env: string = "GITHUB_TOKEN"
+  --dry-run
+  --check
+] {
+  let impure_pairs = (resolve-impure-env $impure_env)
 
   if ($impure_pairs | is-not-empty) {
     let line = $"impure-env = ($impure_pairs | str join ' ')"

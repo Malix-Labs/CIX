@@ -91,6 +91,20 @@
             default = cix-run;
           };
 
+          checks.unit-tests =
+            pkgs.runCommand "cix-unit-tests"
+              {
+                nativeBuildInputs = [
+                  pkgs.nushell
+                  pkgs.bash
+                ];
+              }
+              ''
+                cd ${./.}
+                HOME=$TMPDIR nu tests/unit.nu
+                touch $out
+              '';
+
           devShells.default = pkgs.mkShell {
             inputsFrom = [ config.pre-commit.devShell ];
             packages = with pkgs; [
