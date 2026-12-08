@@ -89,9 +89,7 @@ jobs:
               *=*)
                 key="${line%%=*}"
                 val="${line#*=}"
-                case "$key" in
-                  ""|[0-9]*|*[!A-Za-z0-9_]*) continue ;;
-                esac
+                [ -n "$key" ] || continue
                 echo "::add-mask::$val"
                 {
                   echo "${key}<<__CIX_EOF__"

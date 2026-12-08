@@ -17,7 +17,9 @@ def main [
   let impure_pairs = (
     $impure_env
     | str trim
-    | split row -r '\s+'
+    | lines
+    | each { split row ' ' }
+    | flatten
     | where {|entry| not ($entry | is-empty) }
     | each {|entry|
       if ($entry | str contains "=") {
