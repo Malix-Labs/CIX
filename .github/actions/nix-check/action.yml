@@ -1,0 +1,19 @@
+name: "Nix Check"
+description: "Runs nix flake check using CIX (with impure-env forwarding)"
+inputs:
+  working_directory:
+    description: "Path to directory containing flake.nix"
+    default: "."
+  impure_env:
+    description: "Space-separated NAME, NAME=VALUE, or NAME:SOURCE entries to forward to Nix FOD builders via impure-env (empty = none)"
+    default: "GITHUB_TOKEN"
+
+runs:
+  using: composite
+  steps:
+    - name: "cix-run --check"
+      shell: bash
+      env:
+        WORKING_DIR: ${{ inputs.working_directory }}
+        IMPURE_ENV: ${{ inputs.impure_env }}
+      run: nix run "${{ github.action_path }}/../../..#cix-run" -- --check --impure-env "$IMPURE_ENV" "${WORKING_DIR:-.}"

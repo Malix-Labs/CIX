@@ -4,9 +4,6 @@ inputs:
   dry_run:
     description: "Whether to run a dry-run check"
     default: "false"
-  check:
-    description: "Whether to run nix flake check instead of nix-fast-build"
-    default: "false"
   system:
     description: "Target Nix system to select (defaults to the current host system)"
     default: ""
@@ -29,7 +26,6 @@ runs:
         TARGET_SYSTEM: ${{ inputs.system }}
         PATHS_JSON: ${{ inputs.paths }}
         DRY_RUN: ${{ inputs.dry_run }}
-        CHECK: ${{ inputs.check }}
         WORKING_DIR: ${{ inputs.working_directory }}
         IMPURE_ENV: ${{ inputs.impure_env }}
       run: |
@@ -42,9 +38,6 @@ runs:
         fi
         if [ "$DRY_RUN" = "true" ]; then
           ARGS+=(--dry-run)
-        fi
-        if [ "$CHECK" = "true" ]; then
-          ARGS+=(--check)
         fi
         ARGS+=("${WORKING_DIR:-.}")
 

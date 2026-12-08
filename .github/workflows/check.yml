@@ -95,9 +95,8 @@ jobs:
         with:
           env: ${{ secrets.env }}
       - name: "Flake Check"
-        uses: Malix-Labs/CIX/.github/actions/nix-build@main
+        uses: Malix-Labs/CIX/.github/actions/nix-check@main
         with:
-          check: true
           working_directory: ${{ inputs.working-directory }}
           impure_env: ${{ format('{0} {1}', inputs.impure-env, steps.load-secret-env.outputs.keys) }}
       - name: "Dry-run Build"
