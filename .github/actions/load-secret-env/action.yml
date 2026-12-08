@@ -27,7 +27,8 @@ runs:
             *=*)
               key="${line%%=*}"
               val="${line#*=}"
-              [ -n "$key" ] || continue
+              val="${val%$'\r'}"
+              [ -n "$key" ] && [ -n "$val" ] || continue
               echo "::add-mask::$val"
               {
                 echo "${key}<<__CIX_EOF__"
