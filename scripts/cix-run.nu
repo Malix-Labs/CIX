@@ -16,18 +16,21 @@ def main [
     | each {|entry|
       if ($entry | str contains "=") {
         let parts = ($entry | split row -n 2 "=")
-        if (($parts | length) == 2) and (not ($parts.1 | is-empty)) {
-          $"($parts.0)=($parts.1)"
+        if ($parts.0 | is-empty) {
+          error make { msg: $"Invalid impure-env entry \(missing name\): ($entry)" }
         }
-      } else if ($entry | str contains ":") {
-        let parts = ($entry | split row -n 2 ":")
-        if (($parts | length) == 2) {
-          let val = ($env | get -o $parts.1 | default "")
-          if not ($val | is-empty) { $"($parts.0)=($val)" }
-        }
+        if not ($parts.1 | is-empty) { $"($parts.0)=($parts.1)" }
       } else {
-        let val = ($env | get -o $entry | default "")
-        if not ($val | is-empty) { $"($entry)=($val)" }
+        let parts = if ($entry | str contains ":") {
+          $entry | split row -n 2 ":"
+        } else {
+          [$entry $entry]
+        }
+        if ($parts.0 | is-empty) or ($parts.1 | is-empty) {
+          error make { msg: $"Invalid impure-env entry: ($entry)" }
+        }
+        let val = ($env | get -o $parts.1 | default "")
+        if not ($val | is-empty) { $"($parts.0)=($val)" }
       }
     }
     | compact
@@ -51,7 +54,7 @@ def main [
   }
 
   $env.CIX_SYSTEM = $sys
-  $env.CIX_PATHS_JSON = if ($paths | is-empty) { "null" } else { $paths }
+  $env.CIX_PATHS_JSON = $paths
 
   let select_expr = $"flake: \(($env.CIX_RUN_NIX | open --raw)\) flake"
   let extra = if $dry_run { [--dry-run] } else { [] }

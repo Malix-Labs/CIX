@@ -97,9 +97,7 @@
               actionlint
               jq
             ];
-            shellHook = ''
-              ${config.pre-commit.shellHook}
-            '';
+            shellHook = config.pre-commit.shellHook;
           };
         };
     };

@@ -28,14 +28,18 @@ runs:
               key="${line%%=*}"
               val="${line#*=}"
               val="${val%$'\r'}"
-              [ -n "$key" ] && [ -n "$val" ] || continue
+              if [ -z "$key" ]; then
+                echo "Invalid entry in secrets.env: empty variable name" >&2
+                exit 1
+              fi
+              [ -n "$val" ] || continue
               echo "::add-mask::$val"
-              {
-                echo "${key}<<__CIX_EOF__"
-                echo "$val"
-                echo "__CIX_EOF__"
-              } >> "$GITHUB_ENV"
+              echo "${key}=${val}" >> "$GITHUB_ENV"
               keys+=("$key")
+              ;;
+            *)
+              echo "Invalid entry in secrets.env: missing '='" >&2
+              exit 1
               ;;
           esac
         done <<< "$CIX_SECRETS_ENV"

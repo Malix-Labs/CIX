@@ -11,7 +11,7 @@ let
     inherit nixpkgs flake-schemas;
   };
   pathsEnv = builtins.getEnv "CIX_PATHS_JSON";
-  rawPaths = if pathsEnv == "" || pathsEnv == "null" then null else lib.fromJSON pathsEnv;
+  rawPaths = if pathsEnv == "" then null else lib.fromJSON pathsEnv;
   paths =
     if rawPaths == null then
       null

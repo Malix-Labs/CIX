@@ -13,13 +13,13 @@ def main [
   let extra_features = if $is_dir and ($target | path join "flake.nix" | path exists) {
     $env.CIX_FLAKE_NIX = ($target | path expand | path join "flake.nix")
     $env.CIX_NIX_CONFIG_ATTRS = "extra-experimental-features experimental-features"
-    (nix eval --impure --raw --file $env.CIX_NIX_CONFIG_NIX | complete | get stdout | str trim)
+    (nix eval --impure --raw --file $env.CIX_NIX_CONFIG_NIX | str trim)
   } else {
     ""
   }
 
   $env.CIX_FLAKE_REF = $flake_ref
-  $env.CIX_PATHS_JSON = if ($paths | is-empty) { "null" } else { $paths }
+  $env.CIX_PATHS_JSON = $paths
 
   let extra_args = if ($extra_features | is-empty) {
     []
