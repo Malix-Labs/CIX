@@ -14,23 +14,25 @@ def main [
     | flatten
     | where {|entry| not ($entry | is-empty) }
     | each {|entry|
-      if ($entry | str contains "=") {
-        let parts = ($entry | split row -n 2 "=")
-        if ($parts.0 | is-empty) {
-          error make { msg: $"Invalid impure-env entry \(missing name\): ($entry)" }
+      match $entry {
+        _ if ($entry | str contains "=") => {
+          let parts = ($entry | split row -n 2 "=")
+          if ($parts.0 | is-empty) {
+            error make { msg: $"Invalid impure-env entry \(missing name\): ($entry)" }
+          }
+          if not ($parts.1 | is-empty) { $"($parts.0)=($parts.1)" }
         }
-        if not ($parts.1 | is-empty) { $"($parts.0)=($parts.1)" }
-      } else {
-        let parts = if ($entry | str contains ":") {
-          $entry | split row -n 2 ":"
-        } else {
-          [$entry $entry]
+        _ => {
+          let parts = match $entry {
+            _ if ($entry | str contains ":") => ($entry | split row -n 2 ":")
+            _ => [$entry $entry]
+          }
+          if ($parts.0 | is-empty) or ($parts.1 | is-empty) {
+            error make { msg: $"Invalid impure-env entry: ($entry)" }
+          }
+          let val = ($env | get -o $parts.1 | default "")
+          if not ($val | is-empty) { $"($parts.0)=($val)" }
         }
-        if ($parts.0 | is-empty) or ($parts.1 | is-empty) {
-          error make { msg: $"Invalid impure-env entry: ($entry)" }
-        }
-        let val = ($env | get -o $parts.1 | default "")
-        if not ($val | is-empty) { $"($parts.0)=($val)" }
       }
     }
     | compact
