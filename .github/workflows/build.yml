@@ -80,7 +80,7 @@ jobs:
           working_directory: ${{ inputs.working-directory }}
           extra_conf: ${{ inputs.extra-conf }}
       - id: load-secret-env
-        uses: Malix-Labs/GitHub-Action_Load-Secret-Env@main
+        uses: Malix-Labs/GitHub-Action_Load-Secret-Env@v1.0.0
         with:
           env: ${{ secrets.env }}
       - uses: Malix-Labs/CIX/.github/actions/nix-build@main
