@@ -29,6 +29,10 @@ on:
         default: "GITHUB_TOKEN"
   workflow_call:
     inputs: *inputs
+    outputs:
+      matrix:
+        description: "Planned GitHub Actions runner matrix JSON"
+        value: ${{ jobs.plan.outputs.matrix }}
     secrets:
       token:
         description: "Optional auth token for external access"

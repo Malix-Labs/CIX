@@ -5,6 +5,10 @@ inputs:
     description: "Whether to run disk space reclamation (Malix-Labs/GitHub-Action_Nix-Reclaim)"
     type: boolean # Future compatibility: action metadata syntax does not support types yet (forced to string, see https://docs.github.com/en/actions/sharing-automations/creating-actions/metadata-syntax-for-github-actions#inputs)
     default: false
+  hestia:
+    description: "Whether to enable Mic92/hestia GitHub Actions binary caching"
+    type: boolean
+    default: true
   working_directory:
     description: "Path to directory containing flake.nix"
     default: "."
@@ -24,6 +28,7 @@ runs:
           extra-experimental-features = configurable-impure-env
           ${{ inputs.extra_conf }}
     - id: upstream-keys
+      if: ${{ fromJSON(inputs.hestia) }}
       shell: bash
       env:
         WORKING_DIR: ${{ inputs.working_directory }}
@@ -39,7 +44,8 @@ runs:
         fi
         names=$(printf '%s\n' $keys | cut -d: -f1 | sort -u | tr '\n' ' ')
         echo "names=${names:-cache.nixos.org-1}" >> "$GITHUB_OUTPUT"
-    - uses: Mic92/hestia@v3
+    - if: ${{ fromJSON(inputs.hestia) }}
+      uses: Mic92/hestia@v3
       with:
         upstream-cache-filter: true
         upstream-cache-key-names: ${{ steps.upstream-keys.outputs.names }}

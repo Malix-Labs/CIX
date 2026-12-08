@@ -36,6 +36,7 @@ def main [
   --impure-env: string = "GITHUB_TOKEN"
   --dry-run
   --check
+  ...rest: string
 ] {
   let impure_pairs = (resolve-impure-env $impure_env)
 
@@ -45,7 +46,7 @@ def main [
   }
 
   if $check {
-    nix flake check --accept-flake-config $target
+    nix flake check --accept-flake-config $target ...$rest
     return
   }
 
@@ -71,5 +72,6 @@ def main [
     --eval-workers 2
     --option show-trace true
     --option accept-flake-config true
-    ...$extra)
+    ...$extra
+    ...$rest)
 }
