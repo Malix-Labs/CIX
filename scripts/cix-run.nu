@@ -18,10 +18,23 @@ def main [
     $impure_env
     | str trim
     | split row -r '\s+'
-    | where {|name| not ($name | is-empty) }
-    | each {|name|
-      let val = ($env | get -o $name | default "")
-      if ($val | is-empty) { null } else { $"($name)=($val)" }
+    | where {|entry| not ($entry | is-empty) }
+    | each {|entry|
+      if ($entry | str contains "=") {
+        let parts = ($entry | split row -n 2 "=")
+        if (($parts | length) == 2) and (not ($parts.1 | is-empty)) {
+          $"($parts.0)=($parts.1)"
+        }
+      } else if ($entry | str contains ":") {
+        let parts = ($entry | split row -n 2 ":")
+        if (($parts | length) == 2) {
+          let val = ($env | get -o $parts.1 | default "")
+          if not ($val | is-empty) { $"($parts.0)=($val)" }
+        }
+      } else {
+        let val = ($env | get -o $entry | default "")
+        if not ($val | is-empty) { $"($entry)=($val)" }
+      }
     }
     | compact
   )

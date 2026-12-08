@@ -14,7 +14,7 @@ inputs:
     description: "Path to directory containing flake.nix"
     default: "."
   impure_env:
-    description: "Space-separated env var names to forward to Nix FOD builders via impure-env (empty = none)"
+    description: "Space-separated NAME, NAME=VALUE, or NAME:SOURCE entries to forward to Nix FOD builders via impure-env (empty = none)"
     default: "GITHUB_TOKEN"
 
 runs:
