@@ -4,16 +4,8 @@ def main [
   --paths: string = ""
   --impure-env: string = "GITHUB_TOKEN"
   --dry-run
+  --check
 ] {
-  let sys = if ($system | is-empty) {
-    (nix config show system | str trim)
-  } else {
-    $system
-  }
-
-  $env.CIX_SYSTEM = $sys
-  $env.CIX_PATHS_JSON = if ($paths | is-empty) { "null" } else { $paths }
-
   let impure_pairs = (
     $impure_env
     | str trim
@@ -46,6 +38,20 @@ def main [
     let existing = ($env | get -o NIX_CONFIG | default "")
     $env.NIX_CONFIG = if ($existing | is-empty) { $line } else { $"($existing)\n($line)" }
   }
+
+  if $check {
+    nix flake check --accept-flake-config $target
+    return
+  }
+
+  let sys = if ($system | is-empty) {
+    (nix config show system | str trim)
+  } else {
+    $system
+  }
+
+  $env.CIX_SYSTEM = $sys
+  $env.CIX_PATHS_JSON = if ($paths | is-empty) { "null" } else { $paths }
 
   let select_expr = $"flake: \(($env.CIX_RUN_NIX | open --raw)\) flake"
   let extra = if $dry_run { [--dry-run] } else { [] }

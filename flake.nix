@@ -50,6 +50,7 @@
             CIX_SELECT_NIX = "${./nix/select.nix}";
             CIX_PLAN_NIX = "${./nix/plan.nix}";
             CIX_RUN_NIX = "${./nix/run.nix}";
+            CIX_NIX_CONFIG_NIX = "${./nix/nix-config.nix}";
           };
 
           wrapperArgs = lib.concatLists (

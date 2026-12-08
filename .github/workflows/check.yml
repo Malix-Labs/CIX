@@ -91,59 +91,15 @@ jobs:
           working_directory: ${{ inputs.working-directory }}
           extra_conf: ${{ inputs.extra-conf }}
       - id: load-secret-env
-        shell: bash
-        env:
-          CIX_SECRETS_ENV: ${{ secrets.env }}
-        run: |
-          [ -n "$CIX_SECRETS_ENV" ] || exit 0
-          keys=()
-          while IFS= read -r line || [ -n "$line" ]; do
-            [ -z "$line" ] && continue
-            case "$line" in \#*) continue ;; esac
-            case "$line" in
-              *=*)
-                key="${line%%=*}"
-                val="${line#*=}"
-                [ -n "$key" ] || continue
-                echo "::add-mask::$val"
-                {
-                  echo "${key}<<__CIX_EOF__"
-                  echo "$val"
-                  echo "__CIX_EOF__"
-                } >> "$GITHUB_ENV"
-                keys+=("$key")
-                ;;
-            esac
-          done <<< "$CIX_SECRETS_ENV"
-          echo "keys=${keys[*]}" >> "$GITHUB_OUTPUT"
+        uses: Malix-Labs/CIX/.github/actions/load-secret-env@main
+        with:
+          env: ${{ secrets.env }}
       - name: "Flake Check"
-        env:
-          WORKING_DIR: ${{ inputs.working-directory || '.' }}
-          IMPURE_ENV: ${{ format('{0} {1}', inputs.impure-env, steps.load-secret-env.outputs.keys) }}
-        run: |
-          impure_pairs=()
-          for entry in $IMPURE_ENV; do
-            case "$entry" in
-              *=*)
-                val="${entry#*=}"
-                [ -n "$val" ] && impure_pairs+=("$entry")
-                ;;
-              *:*)
-                key="${entry%%:*}"
-                src="${entry#*:}"
-                val="${!src:-}"
-                [ -n "$val" ] && impure_pairs+=("${key}=${val}")
-                ;;
-              *)
-                val="${!entry:-}"
-                [ -n "$val" ] && impure_pairs+=("${entry}=${val}")
-                ;;
-            esac
-          done
-          if [ "${#impure_pairs[@]}" -gt 0 ]; then
-            export NIX_CONFIG="${NIX_CONFIG:+${NIX_CONFIG}$'\n'}impure-env = ${impure_pairs[*]}"
-          fi
-          nix flake check --accept-flake-config "$WORKING_DIR"
+        uses: Malix-Labs/CIX/.github/actions/nix-build@main
+        with:
+          check: true
+          working_directory: ${{ inputs.working-directory }}
+          impure_env: ${{ format('{0} {1}', inputs.impure-env, steps.load-secret-env.outputs.keys) }}
       - name: "Dry-run Build"
         uses: Malix-Labs/CIX/.github/actions/nix-build@main
         with:

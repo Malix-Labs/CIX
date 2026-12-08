@@ -31,9 +31,10 @@ runs:
         keys=$(nix config show trusted-public-keys 2>/dev/null || true)
         flake_nix="${WORKING_DIR:-.}/flake.nix"
         if [ -f "$flake_nix" ]; then
-          export FLAKE_NIX_ABS
-          FLAKE_NIX_ABS=$(realpath "$flake_nix")
-          flake_keys=$(nix eval --impure --raw --expr 'let f = import (builtins.getEnv "FLAKE_NIX_ABS"); c = f.nixConfig or {}; toList = v: if builtins.isList v then v else builtins.filter (x: builtins.isString x && x != "") (builtins.split "[[:space:]]+" v); in builtins.concatStringsSep " " ((toList (c.extra-trusted-public-keys or [])) ++ (toList (c.trusted-public-keys or [])))' 2>/dev/null || true)
+          export CIX_FLAKE_NIX CIX_NIX_CONFIG_ATTRS
+          CIX_FLAKE_NIX=$(realpath "$flake_nix")
+          CIX_NIX_CONFIG_ATTRS="extra-trusted-public-keys trusted-public-keys"
+          flake_keys=$(nix eval --impure --raw --file "${{ github.action_path }}/../../../nix/nix-config.nix" 2>/dev/null || true)
           keys="$keys $flake_keys"
         fi
         names=$(printf '%s\n' $keys | cut -d: -f1 | sort -u | tr '\n' ' ')

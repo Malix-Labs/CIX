@@ -12,16 +12,8 @@ def main [
 
   let extra_features = if $is_dir and ($target | path join "flake.nix" | path exists) {
     $env.CIX_FLAKE_NIX = ($target | path expand | path join "flake.nix")
-    (
-      nix eval --impure --raw --expr '
-        let
-          f = import (builtins.getEnv "CIX_FLAKE_NIX");
-          c = f.nixConfig or {};
-          toList = v: if builtins.isList v then v else builtins.filter (x: builtins.isString x && x != "") (builtins.split "[[:space:]]+" v);
-        in
-        builtins.concatStringsSep " " ((toList (c.extra-experimental-features or [])) ++ (toList (c.experimental-features or [])))
-      ' | complete | get stdout | str trim
-    )
+    $env.CIX_NIX_CONFIG_ATTRS = "extra-experimental-features experimental-features"
+    (nix eval --impure --raw --file $env.CIX_NIX_CONFIG_NIX | complete | get stdout | str trim)
   } else {
     ""
   }
