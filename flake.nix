@@ -97,7 +97,7 @@
               actionlint
               jq
             ];
-            shellHook = config.pre-commit.shellHook;
+            inherit (config.pre-commit) shellHook;
           };
         };
     };
