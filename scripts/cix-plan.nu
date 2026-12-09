@@ -5,7 +5,7 @@ export def filter-systems [raw: list<string>, systems: string] {
     let allowed = ($systems | split row "," | each { str trim } | where { is-not-empty })
     $raw | where { |s| $s in $allowed }
   }
-  $filtered | sort
+  $filtered | uniq | sort
 }
 
 def main [

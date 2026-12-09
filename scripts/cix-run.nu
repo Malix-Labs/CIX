@@ -2,7 +2,7 @@ export def resolve-impure-env [impure_env: string] {
   (
     $impure_env
     | lines
-    | each { split row ' ' }
+    | each { split row -r '\s+' }
     | flatten
     | where { is-not-empty }
     | each {|entry|
@@ -22,7 +22,12 @@ export def resolve-impure-env [impure_env: string] {
           error make { msg: $"Invalid impure-env entry: ($entry)" }
         }
         let val = ($env | get -o $parts.1)
-        if ($val | is-not-empty) { $"($parts.0)=($val)" }
+        if ($val | is-not-empty) {
+          if ($val =~ '\s') {
+            error make { msg: $"Invalid impure-env value for ($parts.0): values cannot contain whitespace or newlines" }
+          }
+          $"($parts.0)=($val)"
+        }
       }
     }
     | compact
@@ -41,7 +46,7 @@ def main [
   let impure_pairs = (resolve-impure-env $impure_env)
 
   if ($impure_pairs | is-not-empty) {
-    let line = $"impure-env = ($impure_pairs | str join ' ')"
+    let line = $"extra-impure-env = ($impure_pairs | str join ' ')"
     $env.NIX_CONFIG = ([$env.NIX_CONFIG? $line] | where { is-not-empty } | str join "\n")
   }
 
