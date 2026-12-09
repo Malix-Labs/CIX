@@ -63,14 +63,15 @@ Garbage-collects the `Mic92/hestia` GitHub Actions cache on schedule,
 ## Composite Actions
 
 - `nix-setup` (`.github/actions/nix-setup`): optional `Nix-Reclaim`
-  (`reclaim`), `nix-installer-action@v22` (`extra_conf`), and optional
-  `Mic92/hestia@v3` (`hestia`, default `true`).
+  (`reclaim`), `nix-installer-action@v22` (`extra_conf`), optional
+  `Mic92/hestia@v3` (`hestia`, default `true`), and optional `secret_env`
+  (masks, exports, and returns space-separated names in `outputs.keys`).
 - `cix-plan` (`.github/actions/cix-plan`): detects systems with `cix-plan` and
   builds the GitHub Actions `matrix` JSON output.
 - `nix-build` (`.github/actions/nix-build`): runs `cix-run` (or `--dry-run`)
   with optional `extra_args` passed through to `nix-fast-build`.
 - `nix-check` (`.github/actions/nix-check`): runs `cix-run --check`
-  (`nix flake check --accept-flake-config`).
+  (`nix flake check --accept-flake-config`) with optional `extra_args`.
 
 ## CLI Apps
 
@@ -86,7 +87,8 @@ Exposed via `packages.<system>`:
 
 - **Evaluator features** (e.g. `pipe-operators`, `parse-toml-timestamps`,
   `fetch-closure`, `verified-fetches`) in `flake.nix`'s `nixConfig` work
-  automatically.
+  automatically for files imported by `flake.nix` (syntax features used
+  directly inside `flake.nix` itself still require `extra-conf` / `extra_conf`).
 - **Daemon-side features** (e.g. `ca-derivations`, `impure-derivations`,
   `blake3-hashes`, `git-hashing`, `recursive-nix`) must be configured on
   `nix-daemon` explicitly via `extra-conf` / `extra_conf`.
