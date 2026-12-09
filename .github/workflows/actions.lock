@@ -14,7 +14,7 @@ workflows:
         - 'malix-labs/hestia@feat/gc-action'
     '.github/workflows/self-checks.yml':
         - 'actions/checkout@v7.0.1'
-        - 'determinatesystems/nix-installer-action@v22'
+        - 'determinatesystems/nix-installer-action@v23'
 dependencies:
     'actions/checkout@v7.0.1':
         ref: 'v7.0.1'
@@ -29,6 +29,11 @@ dependencies:
     'determinatesystems/nix-installer-action@v22':
         ref: 'v22'
         commit: 'sha1-ef8a148080ab6020fd15196c2084a2eea5ff2d25'
+        owner_id: 80991770
+        repo_id: 588678074
+    'determinatesystems/nix-installer-action@v23':
+        ref: 'v23'
+        commit: 'sha1-3138316df39ed29be04236d7ffc686fa525866aa'
         owner_id: 80991770
         repo_id: 588678074
     'malix-labs/cix@main':
