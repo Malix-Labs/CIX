@@ -84,6 +84,14 @@
             nixfmt.enable = true;
             deadnix.enable = true;
             statix.enable = true;
+            actionlint.enable = true;
+            markdownlint-cli2 = {
+              enable = true;
+              excludes = [
+                "^LICENSE\\.md$"
+                "^\\.github/.*"
+              ];
+            };
           };
 
           packages = {
@@ -108,8 +116,8 @@
           devShells.default = pkgs.mkShell {
             inputsFrom = [ config.pre-commit.devShell ];
             packages = with pkgs; [
-              actionlint
               jq
+              nushell
             ];
             inherit (config.pre-commit) shellHook;
           };
