@@ -7,6 +7,9 @@ inputs:
   impure_env:
     description: "Space-separated NAME, NAME=VALUE, or NAME:SOURCE entries to forward to Nix FOD builders via impure-env (empty = none)"
     default: "GITHUB_TOKEN"
+  extra_args:
+    description: "Space-separated extra flags passed through to nix flake check"
+    default: ""
 
 runs:
   using: composite
@@ -16,4 +19,11 @@ runs:
       env:
         WORKING_DIR: ${{ inputs.working_directory }}
         IMPURE_ENV: ${{ inputs.impure_env }}
-      run: nix run "${{ github.action_path }}/../../..#cix-run" -- --check --impure-env "$IMPURE_ENV" "${WORKING_DIR:-.}"
+        EXTRA_ARGS: ${{ inputs.extra_args }}
+      run: |
+        ARGS=(--check --impure-env "$IMPURE_ENV" "${WORKING_DIR:-.}")
+        if [ -n "$EXTRA_ARGS" ]; then
+          read -ra extra <<< "$EXTRA_ARGS"
+          ARGS+=(-- "${extra[@]}")
+        fi
+        nix run "${{ github.action_path }}/../../..#cix-run" -- "${ARGS[@]}"

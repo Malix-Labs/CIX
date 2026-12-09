@@ -53,7 +53,11 @@ runs:
           --argjson defaults "$DEFAULT_RUNNERS" \
           --argjson overrides "$OVERRIDES" '
           ($defaults + $overrides) as $runners
-          | {
+          | (
+              [ $systems[] | select($runners[.] == null or $runners[.] == false) ]
+              | if length > 0 then ("Skipping systems without runner mapping: " + join(", ") + "\n" | stderr | empty) else empty end
+            ),
+            {
               include: [
                 $systems[] as $sys
                 | select($runners[$sys] != null and $runners[$sys] != false)
