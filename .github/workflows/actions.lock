@@ -6,12 +6,10 @@ workflows:
     '.github/workflows/build.yml':
         - 'actions/checkout@v7.0.1'
         - 'malix-labs/cix@main'
-        - 'malix-labs/github-action_load-secret-env@v1.0.0'
     '.github/workflows/check.yml':
         - 'actions/checkout@v7.0.1'
         - 'determinatesystems/flake-checker-action@v14'
         - 'malix-labs/cix@main'
-        - 'malix-labs/github-action_load-secret-env@v1.0.0'
     '.github/workflows/hestia-gc.yml':
         - 'malix-labs/hestia@feat/gc-action'
     '.github/workflows/self-checks.yml':
@@ -42,11 +40,6 @@ dependencies:
             - 'determinatesystems/nix-installer-action@v22'
             - 'malix-labs/github-action_nix-reclaim@v2.0.0'
             - 'mic92/hestia@v3'
-    'malix-labs/github-action_load-secret-env@v1.0.0':
-        ref: 'v1.0.0'
-        commit: 'sha1-bea074ec4e7cbbe183f98097f498f2ce10b06553'
-        owner_id: 76160668
-        repo_id: 1487830793
     'malix-labs/github-action_nix-reclaim@v2.0.0':
         ref: 'v2.0.0'
         commit: 'sha1-3d11295b34b1dc2eb273603b589cca1a359b3a84'

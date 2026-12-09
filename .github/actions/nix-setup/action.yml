@@ -1,5 +1,5 @@
 name: "Nix Setup"
-description: "Sets up Nix and Nix-taylored GitHub Caching"
+description: "Sets up Nix and Nix-tailored GitHub Caching"
 inputs:
   reclaim:
     description: "Whether to run disk space reclamation (Malix-Labs/GitHub-Action_Nix-Reclaim)"
@@ -15,6 +15,14 @@ inputs:
   extra_conf:
     description: "Additional configuration appended to nix.conf (passed to nix-installer-action)"
     default: ""
+  secret_env:
+    description: "Optional KEY=VALUE lines of secret env vars to mask, export, and list keys for"
+    default: ""
+
+outputs:
+  keys:
+    description: "Space-separated list of exported secret variable names"
+    value: ${{ steps.load-secret-env.outputs.keys }}
 
 runs:
   using: composite
@@ -39,13 +47,18 @@ runs:
           export CIX_FLAKE_NIX CIX_NIX_CONFIG_ATTRS
           CIX_FLAKE_NIX=$(realpath "$flake_nix")
           CIX_NIX_CONFIG_ATTRS="extra-trusted-public-keys trusted-public-keys"
-          flake_keys=$(nix eval --impure --raw --file "${{ github.action_path }}/../../../nix/nix-config.nix")
+          flake_keys=$(nix eval --impure --raw --file "${{ github.action_path }}/../../../nix/nix-config.nix" 2>/dev/null || true)
           keys="$keys $flake_keys"
         fi
-        names=$(printf '%s\n' $keys | cut -d: -f1 | sort -u | tr '\n' ' ')
+        names=$(printf '%s\n' "$keys" | tr -s '[:space:]' '\n' | grep -v '^$' | cut -d: -f1 | sort -u | paste -sd ' ' -)
         echo "names=${names:-cache.nixos.org-1}" >> "$GITHUB_OUTPUT"
     - if: ${{ fromJSON(inputs.hestia) }}
       uses: Mic92/hestia@v3
       with:
         upstream-cache-filter: true
         upstream-cache-key-names: ${{ steps.upstream-keys.outputs.names }}
+    - id: load-secret-env
+      if: inputs.secret_env != ''
+      uses: Malix-Labs/GitHub-Action_Load-Secret-Env@v1.0.0
+      with:
+        env: ${{ inputs.secret_env }}

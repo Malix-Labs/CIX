@@ -1,10 +1,6 @@
 name: "Build"
 
 on:
-  push:
-    branches:
-      - main
-  pull_request:
   workflow_dispatch:
     inputs: &inputs
       working-directory:
@@ -74,18 +70,16 @@ jobs:
       GITHUB_TOKEN: ${{ secrets.token || github.token }}
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: Malix-Labs/CIX/.github/actions/nix-setup@main
+      - id: nix-setup
+        uses: Malix-Labs/CIX/.github/actions/nix-setup@main
         with:
           reclaim: true
           working_directory: ${{ inputs.working-directory }}
           extra_conf: ${{ inputs.extra-conf }}
-      - id: load-secret-env
-        uses: Malix-Labs/GitHub-Action_Load-Secret-Env@v1.0.0
-        with:
-          env: ${{ secrets.env }}
+          secret_env: ${{ secrets.env }}
       - uses: Malix-Labs/CIX/.github/actions/nix-build@main
         with:
           system: ${{ matrix.system }}
           paths: ${{ inputs.paths }}
           working_directory: ${{ inputs.working-directory }}
-          impure_env: ${{ format('{0} {1}', inputs.impure-env, steps.load-secret-env.outputs.keys) }}
+          impure_env: ${{ format('{0} {1}', inputs.impure-env, steps.nix-setup.outputs.keys) }}
