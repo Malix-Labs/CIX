@@ -33,13 +33,19 @@ dependencies:
         repo_id: 588678074
     'malix-labs/cix@main':
         ref: 'main'
-        commit: 'sha1-9885c28887af4c7e2a2bb777649100a482289701'
+        commit: 'sha1-fcc1292bce836e202f6345d858aeb948acb7fd01'
         owner_id: 76160668
         repo_id: 1486336701
         uses:
             - 'determinatesystems/nix-installer-action@v22'
+            - 'malix-labs/github-action_load-secret-env@v1.0.0'
             - 'malix-labs/github-action_nix-reclaim@v2.0.0'
             - 'mic92/hestia@v3'
+    'malix-labs/github-action_load-secret-env@v1.0.0':
+        ref: 'v1.0.0'
+        commit: 'sha1-bea074ec4e7cbbe183f98097f498f2ce10b06553'
+        owner_id: 76160668
+        repo_id: 1487830793
     'malix-labs/github-action_nix-reclaim@v2.0.0':
         ref: 'v2.0.0'
         commit: 'sha1-3d11295b34b1dc2eb273603b589cca1a359b3a84'
