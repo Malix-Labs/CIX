@@ -139,11 +139,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795608474,
-        "narHash": "sha256-CwC7f1DripMBQjB7BozobprSYiA8Cn9rz8vsBthWJwk=",
+        "lastModified": 1796777749,
+        "narHash": "sha256-qcyNjaO/v0malsq7dh6Q8xyRVg1Q5GuRKPokD8iQVCM=",
         "owner": "cachix",
         "repo": "git-hooks.nix",
-        "rev": "5c6bf7c418b4abf003e6d00d231e87f5e6ad5230",
+        "rev": "98ad280009bf252197b1ea9f47830b1792c48659",
         "type": "github"
       },
       "original": {
@@ -292,11 +292,11 @@
         "systems": "systems"
       },
       "locked": {
-        "lastModified": 1796613731,
-        "narHash": "sha256-Gh61gllXU14gI9fAD05515NMXqny5JICXwh+5x+B4o8=",
+        "lastModified": 1796779663,
+        "narHash": "sha256-wGUhn927ufNVCwdp0tHyasw7epc+XxUBpjiNbDc3H4I=",
         "owner": "Malix-Labs",
         "repo": "Nix_Schemas-Evaluator",
-        "rev": "82faa3ee748a5f42e423447a791dac910a6fb871",
+        "rev": "55c8cb80995f79e17236a00dc5565a17e33ec0b5",
         "type": "github"
       },
       "original": {
