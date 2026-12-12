@@ -84,6 +84,9 @@
             nixfmt.enable = true;
             deadnix.enable = true;
             statix.enable = true;
+            nufmt.enable = true;
+            nu-check.enable = true;
+            nu-lint.enable = true;
             actionlint.enable = true;
             markdownlint-cli2 = {
               enable = true;
