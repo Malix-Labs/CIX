@@ -1,5 +1,5 @@
 export def resolve-impure-env [impure_env: string] {
-  (
+    (
     $impure_env
     | lines
     | each { split row -r '\s+' }
@@ -7,7 +7,7 @@ export def resolve-impure-env [impure_env: string] {
     | where { is-not-empty }
     | each {|entry|
       if ($entry | str contains "=") {
-        let parts = ($entry | split row -n 2 "=")
+        let parts = $entry | split row -n 2 "="
         if ($parts.0 | is-empty) {
           error make { msg: $"Invalid impure-env entry \(missing name\): ($entry)" }
         }
@@ -21,7 +21,7 @@ export def resolve-impure-env [impure_env: string] {
         if ($parts.0 | is-empty) or ($parts.1 | is-empty) {
           error make { msg: $"Invalid impure-env entry: ($entry)" }
         }
-        let val = ($env | get -o $parts.1)
+        let val = $env | get -o $parts.1
         if ($val | is-not-empty) {
           if ($val =~ '\s') {
             error make { msg: $"Invalid impure-env value for ($parts.0): values cannot contain whitespace or newlines" }
@@ -35,39 +35,39 @@ export def resolve-impure-env [impure_env: string] {
 }
 
 def main [
-  target: string = "."
-  --system: string = ""
-  --paths: string = ""
-  --impure-env: string = "GITHUB_TOKEN"
-  --dry-run
-  --check
-  ...rest: string
+    target: string = "."
+    --system: string = ""
+    --paths: string = ""
+    --impure-env: string = "GITHUB_TOKEN"
+    --dry-run
+    --check
+    ...rest: string
 ] {
-  let impure_pairs = (resolve-impure-env $impure_env)
+    let impure_pairs = (resolve-impure-env $impure_env)
 
-  if ($impure_pairs | is-not-empty) {
-    let line = $"extra-impure-env = ($impure_pairs | str join ' ')"
-    $env.NIX_CONFIG = ([$env.NIX_CONFIG? $line] | where { is-not-empty } | str join "\n")
-  }
+    if ($impure_pairs | is-not-empty) {
+        let line = $"extra-impure-env = ($impure_pairs | str join ' ')"
+        $env.NIX_CONFIG = ([$env.NIX_CONFIG? $line] | where { is-not-empty } | str join "\n")
+    }
 
-  if $check {
-    nix flake check --accept-flake-config $target ...$rest
-    return
-  }
+    if $check {
+        nix flake check --accept-flake-config $target ...$rest
+        return
+    }
 
-  let sys = if ($system | is-empty) {
-    (nix config show system | str trim)
-  } else {
-    $system
-  }
+    let sys = if ($system | is-empty) {
+        (nix config show system | str trim)
+    } else {
+        $system
+    }
 
-  $env.CIX_SYSTEM = $sys
-  $env.CIX_PATHS_JSON = $paths
+    $env.CIX_SYSTEM = $sys
+    $env.CIX_PATHS_JSON = $paths
 
-  let select_expr = $"flake: \(($env.CIX_RUN_NIX | open --raw)\) flake"
-  let extra = if $dry_run { [--dry-run] } else { [] }
+    let select_expr = $"flake: \(($env.CIX_RUN_NIX | open --raw)\) flake"
+    let extra = if $dry_run { [--dry-run] } else { [] }
 
-  (nix-fast-build
+    (nix-fast-build
     --flake $target
     --select $select_expr
     --impure
