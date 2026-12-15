@@ -28,7 +28,7 @@ on:
     outputs:
       matrix:
         description: "Planned GitHub Actions runner matrix JSON"
-        value: ${{ jobs.prepare.outputs.matrix }}
+        value: ${{ jobs.plan.outputs.matrix }}
     secrets:
       token:
         description: "Optional auth token for external access"
@@ -36,8 +36,8 @@ on:
         description: "Optional KEY=VALUE lines of secret env vars to mask, export, and forward to Nix FOD builders"
 
 jobs:
-  prepare:
-    name: "Prepare"
+  plan:
+    name: "Plan"
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
@@ -59,11 +59,11 @@ jobs:
 
   check:
     name: "Check (${{ matrix.system }})"
-    needs: prepare
-    if: fromJSON(needs.prepare.outputs.matrix).include[0] != null
+    needs: plan
+    if: fromJSON(needs.plan.outputs.matrix).include[0] != null
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.runs-on }}
     # Recommended, optional: grant `actions: read` in caller jobs for upfront Hestia pack verification.
     env:
