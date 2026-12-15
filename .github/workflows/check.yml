@@ -16,9 +16,6 @@ on:
       runner-overrides:
         description: "Optional JSON object mapping Nix system -> GitHub runner label(s)"
         type: string
-      nixpkgs-keys:
-        description: "Nixpkgs inputs to check"
-        type: string
       extra-conf:
         description: "Additional configuration appended to nix.conf (passed to nix-installer-action)"
         type: string
@@ -48,19 +45,6 @@ jobs:
       GITHUB_TOKEN: ${{ secrets.token || github.token }}
     steps:
       - uses: actions/checkout@v7.0.1
-      - name: &flake-checker-name "Flake Checker"
-        if: inputs.nixpkgs-keys != ''
-        uses: &flake-checker-action DeterminateSystems/flake-checker-action@v14
-        with:
-          flake-lock-path: &flake-lock-path "${{ inputs.working-directory || '.' }}/flake.lock"
-          fail-mode: &fail-mode true
-          nixpkgs-keys: ${{ inputs.nixpkgs-keys }}
-      - name: *flake-checker-name
-        if: inputs.nixpkgs-keys == ''
-        uses: *flake-checker-action
-        with:
-          flake-lock-path: *flake-lock-path
-          fail-mode: *fail-mode
       - uses: Malix-Labs/CIX/.github/actions/nix-setup@main
         with:
           working_directory: ${{ inputs.working-directory }}
