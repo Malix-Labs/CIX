@@ -58,7 +58,7 @@ jobs:
           runner_overrides: ${{ inputs.runner-overrides }}
 
   check:
-    name: "Check (${{ matrix.system }})"
+    name: "${{ matrix.system }}"
     needs: plan
     if: fromJSON(needs.plan.outputs.matrix).include[0] != null
     strategy:
