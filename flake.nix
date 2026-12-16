@@ -9,7 +9,13 @@
       inputs.nixpkgs-lib.follows = "nixpkgs";
     };
 
-    systems.url = "github:nix-systems/default";
+    template-nix = {
+      url = "github:Malix-Labs/Template-Nix";
+      inputs = {
+        nixpkgs.follows = "nixpkgs";
+        flake-parts.follows = "flake-parts";
+      };
+    };
 
     schemas-evaluator = {
       url = "github:Malix-Labs/Nix_Schemas-Evaluator";
@@ -17,25 +23,28 @@
     };
 
     nix-fast-build.url = "github:Malix-Labs/nix-fast-build/malix";
+  };
 
-    git-hooks = {
-      url = "github:cachix/git-hooks.nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+  nixConfig = {
+    extra-experimental-features = [
+      "nix-command"
+      "flakes"
+      "pipe-operators"
+    ];
+    lint-url-literals = "warn";
+    log-lines = 50;
   };
 
   outputs =
-    inputs@{ flake-parts, ... }:
+    inputs@{ flake-parts, template-nix, ... }:
     flake-parts.lib.mkFlake { inherit inputs; } {
       imports = [
-        inputs.git-hooks.flakeModule
+        template-nix.flakeModules.default
+        template-nix.flakeModules.nushell
       ];
-
-      systems = import inputs.systems;
 
       perSystem =
         {
-          config,
           inputs',
           pkgs,
           ...
@@ -80,22 +89,9 @@
         {
           _module.args.pkgs = inputs'.nixpkgs.legacyPackages;
 
-          pre-commit.settings.hooks = {
-            nixfmt.enable = true;
-            deadnix.enable = true;
-            statix.enable = true;
-            nufmt.enable = true;
-            nu-check.enable = true;
-            nu-lint.enable = true;
-            actionlint.enable = true;
-            markdownlint-cli2 = {
-              enable = true;
-              excludes = [
-                "^LICENSE\\.md$"
-                "^\\.github/.*"
-              ];
-            };
-          };
+          templateNix.devShell.packages = with pkgs; [
+            jq
+          ];
 
           packages = {
             inherit cix-plan cix-run;
@@ -105,9 +101,9 @@
           checks.unit-tests =
             pkgs.runCommand "cix-unit-tests"
               {
-                nativeBuildInputs = [
-                  pkgs.nushell
-                  pkgs.bash
+                nativeBuildInputs = with pkgs; [
+                  nushell
+                  bash
                 ];
               }
               ''
@@ -115,15 +111,6 @@
                 HOME=$TMPDIR nu tests/unit.nu
                 touch $out
               '';
-
-          devShells.default = pkgs.mkShell {
-            inputsFrom = [ config.pre-commit.devShell ];
-            packages = with pkgs; [
-              jq
-              nushell
-            ];
-            inherit (config.pre-commit) shellHook;
-          };
         };
     };
 }
