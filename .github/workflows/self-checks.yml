@@ -13,22 +13,26 @@ permissions:
 
 jobs:
   check:
-    uses: ./.github/workflows/check.yml
+    uses: ./.github/workflows/check.yml # zizmor: ignore[self-repository]
     with:
       systems: "x86_64-linux"
-    secrets: inherit
+    secrets:
+      token: ${{ secrets.GITHUB_TOKEN }}
 
   build:
-    uses: ./.github/workflows/build.yml
+    uses: ./.github/workflows/build.yml # zizmor: ignore[self-repository]
     with:
       systems: "x86_64-linux"
-    secrets: inherit
+    secrets:
+      token: ${{ secrets.GITHUB_TOKEN }}
 
   integration:
     name: "Integration Tests"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - uses: DeterminateSystems/nix-installer-action@v22
       - name: "Verify cix-plan & nix-config.nix"
         run: |

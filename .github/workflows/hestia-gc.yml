@@ -1,7 +1,8 @@
 name: "Hestia Cache GC"
 
 on:
-  workflow_run:
+  # No untrusted code checkout; gated to default-branch push completions.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
     workflows: ["Build"]
     types: [completed]
   schedule:
@@ -22,9 +23,11 @@ jobs:
     runs-on: ubuntu-latest
     if: >-
       github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.event == 'push' &&
-       github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.head_branch == github.event.repository.default_branch)
+      (
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch == github.event.repository.default_branch
+      )
     # Note: workflow_call callers must grant `actions: write`.
     permissions:
       actions: write
