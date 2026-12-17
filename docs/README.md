@@ -13,13 +13,13 @@ Call from another repository:
 
 ```yaml
 jobs:
-  build:
-    permissions:
-      contents: read
-      actions: read
-    uses: Malix-Labs/CIX/.github/workflows/build.yml@main
-    secrets:
-      token: ${{ secrets.GITHUB_TOKEN }}
+	build:
+		permissions:
+			contents: read
+			actions: read
+		uses: Malix-Labs/CIX/.github/workflows/build.yml@main
+		secrets:
+			token: ${{ secrets.GITHUB_TOKEN }}
 ```
 
 #### Inputs (`build.yml`)
@@ -28,18 +28,18 @@ jobs:
 - `systems` (default `""`): comma-separated Nix systems filter.
 - `paths` (default `""`): JSON array of schema paths to select (empty = all).
 - `runner-overrides` (default `""`): JSON map of Nix system to runner label(s),
-  merged over defaults.
+	merged over defaults.
 - `extra-conf` (default `""`): extra `nix.conf` lines passed to
-  `DeterminateSystems/nix-installer-action`.
+	`DeterminateSystems/nix-installer-action`.
 - `impure-env` (default `"GITHUB_TOKEN"`): whitespace-separated `NAME`,
-  `NAME=VALUE`, or `NAME:SOURCE` entries for `impure-env`.
+	`NAME=VALUE`, or `NAME:SOURCE` entries for `impure-env`.
 
 #### Secrets (`build.yml`)
 
 - `token`: auth token exposed as `GITHUB_TOKEN` (used for Nix `access-tokens`,
-  Hestia, and `impure-env`).
+	Hestia, and `impure-env`).
 - `env`: multiline `KEY=VALUE` secret string; each value is masked, exported,
-  and forwarded via `impure-env`.
+	and forwarded via `impure-env`.
 
 #### Outputs (`build.yml`)
 
@@ -63,37 +63,37 @@ Garbage-collects the `Mic92/hestia` GitHub Actions cache on schedule,
 ## Composite Actions
 
 - `nix-setup` (`.github/actions/nix-setup`): optional `Nix-Reclaim`
-  (`reclaim`), `nix-installer-action@v22` (`extra_conf`), optional
-  `Mic92/hestia@v3` (`hestia`, default `true`), and optional `secret_env`
-  (masks, exports, and returns space-separated names in `outputs.keys`).
+	(`reclaim`), `nix-installer-action@v22` (`extra_conf`), optional
+	`Mic92/hestia@v3` (`hestia`, default `true`), and optional `secret_env`
+	(masks, exports, and returns space-separated names in `outputs.keys`).
 - `cix-plan` (`.github/actions/cix-plan`): detects systems with `cix-plan` and
-  builds the GitHub Actions `matrix` JSON output.
+	builds the GitHub Actions `matrix` JSON output.
 - `nix-build` (`.github/actions/nix-build`): runs `cix-run` (or `--dry-run`)
-  with optional `extra_args` passed through to `nix-fast-build`.
+	with optional `extra_args` passed through to `nix-fast-build`.
 - `nix-check` (`.github/actions/nix-check`): runs `cix-run --check`
-  (`nix flake check --accept-flake-config`) with optional `extra_args`.
+	(`nix flake check --accept-flake-config`) with optional `extra_args`.
 
 ## CLI Apps
 
 Exposed via `packages.<system>`:
 
 - `cix-plan`: outputs a sorted JSON array of detected Nix systems (`--paths`,
-  `--systems`).
+	`--systems`).
 - `cix-run`: runs `nix-fast-build` via `schemas-evaluator` (`--system`,
-  `--paths`, `--impure-env`, `--dry-run`, `--check`, and trailing `...rest`
-  passthrough args).
+	`--paths`, `--impure-env`, `--dry-run`, `--check`, and trailing `...rest`
+	passthrough args).
 
 ## Experimental Features and `impure-env`
 
 - **Evaluator features** (e.g. `pipe-operators`, `parse-toml-timestamps`,
-  `fetch-closure`, `verified-fetches`) in `flake.nix`'s `nixConfig` work
-  automatically for files imported by `flake.nix` (syntax features used
-  directly inside `flake.nix` itself still require `extra-conf` / `extra_conf`).
+	`fetch-closure`, `verified-fetches`) in `flake.nix`'s `nixConfig` work
+	automatically for files imported by `flake.nix` (syntax features used
+	directly inside `flake.nix` itself still require `extra-conf` / `extra_conf`).
 - **Daemon-side features** (e.g. `ca-derivations`, `impure-derivations`,
-  `blake3-hashes`, `git-hashing`, `recursive-nix`) must be configured on
-  `nix-daemon` explicitly via `extra-conf` / `extra_conf`.
+	`blake3-hashes`, `git-hashing`, `recursive-nix`) must be configured on
+	`nix-daemon` explicitly via `extra-conf` / `extra_conf`.
 - **`impure-env`** forwards `GITHUB_TOKEN` by default (via
-  `configurable-impure-env` and `NIX_CONFIG`). Entries support `NAME` (from
-  runner env), `NAME=VALUE` (non-secret literal), and `NAME:SOURCE` (alias,
-  e.g. `NODE_AUTH_TOKEN:GITHUB_TOKEN`). Nix tokenizes `impure-env` on
-  whitespace, so values cannot contain spaces.
+	`configurable-impure-env` and `NIX_CONFIG`). Entries support `NAME` (from
+	runner env), `NAME=VALUE` (non-secret literal), and `NAME:SOURCE` (alias,
+	e.g. `NODE_AUTH_TOKEN:GITHUB_TOKEN`). Nix tokenizes `impure-env` on
+	whitespace, so values cannot contain spaces.
