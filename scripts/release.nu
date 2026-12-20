@@ -15,7 +15,7 @@ def main [--dry-run] {
 
     cog bump --auto --skip-ci
     let tag = git describe --tags --abbrev=0 | str trim
-    git push origin HEAD:main --follow-tags
+    git push origin HEAD:main $tag
 
     # Forge-specific step: replace with the target forge CLI when migrating off GitHub.
     let notes = (mktemp --suffix .md)
