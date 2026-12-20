@@ -54,12 +54,12 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: Malix-Labs/CIX/.github/actions/nix-setup@main
+      - uses: $/.github/actions/nix-setup
         with:
           working_directory: ${{ inputs.working-directory }}
           extra_conf: ${{ inputs.extra-conf }}
       - id: plan
-        uses: Malix-Labs/CIX/.github/actions/cix-plan@main
+        uses: $/.github/actions/cix-plan
         with:
           working_directory: ${{ inputs.working-directory }}
           systems: ${{ inputs.systems }}
@@ -85,13 +85,13 @@ jobs:
         with:
           persist-credentials: false
       - id: nix-setup
-        uses: Malix-Labs/CIX/.github/actions/nix-setup@main
+        uses: $/.github/actions/nix-setup
         with:
           reclaim: true
           working_directory: ${{ inputs.working-directory }}
           extra_conf: ${{ inputs.extra-conf }}
           secret_env: ${{ secrets.env }}
-      - uses: Malix-Labs/CIX/.github/actions/nix-build@main
+      - uses: $/.github/actions/nix-build
         with:
           system: ${{ matrix.system }}
           paths: ${{ inputs.paths }}

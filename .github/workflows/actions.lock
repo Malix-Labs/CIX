@@ -5,15 +5,24 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/build.yml':
         - 'actions/checkout@v7.0.1'
-        - 'malix-labs/cix@main'
+        - 'determinatesystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25'
+        - 'malix-labs/github-action_load-secret-env@v1.0.0'
+        - 'malix-labs/github-action_nix-reclaim@v2.0.0'
+        - 'mic92/hestia@dfed9ced335d28978ba74e513939a10db1f71025'
     '.github/workflows/check.yml':
         - 'actions/checkout@v7.0.1'
-        - 'malix-labs/cix@main'
+        - 'determinatesystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25'
+        - 'malix-labs/github-action_load-secret-env@v1.0.0'
+        - 'malix-labs/github-action_nix-reclaim@v2.0.0'
+        - 'mic92/hestia@dfed9ced335d28978ba74e513939a10db1f71025'
     '.github/workflows/hestia-gc.yml':
         - 'malix-labs/hestia@feat/gc-action'
     '.github/workflows/release.yml':
         - 'actions/checkout@v7.0.1'
-        - 'malix-labs/cix@main'
+        - 'determinatesystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25'
+        - 'malix-labs/github-action_load-secret-env@v1.0.0'
+        - 'malix-labs/github-action_nix-reclaim@v2.0.0'
+        - 'mic92/hestia@dfed9ced335d28978ba74e513939a10db1f71025'
     '.github/workflows/remplate.yml': []
     '.github/workflows/self-checks.yml':
         - 'actions/checkout@v7.0.1'
@@ -24,21 +33,16 @@ dependencies:
         commit: 'sha1-3d3c42e5aac5ba805825da76410c181273ba90b1'
         owner_id: 44036562
         repo_id: 197814629
+    'determinatesystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25':
+        ref: 'v22'
+        commit: 'sha1-ef8a148080ab6020fd15196c2084a2eea5ff2d25'
+        owner_id: 80991770
+        repo_id: 588678074
     'determinatesystems/nix-installer-action@v22':
         ref: 'v22'
         commit: 'sha1-ef8a148080ab6020fd15196c2084a2eea5ff2d25'
         owner_id: 80991770
         repo_id: 588678074
-    'malix-labs/cix@main':
-        ref: 'main'
-        commit: 'sha1-2edd72ca3e4fe7961947d02772aa22033e0c30ad'
-        owner_id: 76160668
-        repo_id: 1486336701
-        uses:
-            - 'determinatesystems/nix-installer-action@v22'
-            - 'malix-labs/github-action_load-secret-env@v1.0.0'
-            - 'malix-labs/github-action_nix-reclaim@v2.0.0'
-            - 'mic92/hestia@v3'
     'malix-labs/github-action_load-secret-env@v1.0.0':
         ref: 'v1.0.0'
         commit: 'sha1-bea074ec4e7cbbe183f98097f498f2ce10b06553'
@@ -61,8 +65,8 @@ dependencies:
         commit: 'sha1-85c3a02dfa99766534d17c932fa3119dc5a2e819'
         owner_id: 76160668
         repo_id: 1459980792
-    'mic92/hestia@v3':
-        ref: 'v3'
+    'mic92/hestia@dfed9ced335d28978ba74e513939a10db1f71025':
+        ref: 'v3.1.0'
         commit: 'sha1-dfed9ced335d28978ba74e513939a10db1f71025'
         owner_id: 96200
         repo_id: 1255744972

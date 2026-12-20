@@ -27,7 +27,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: true # arbitre ignore=artipacked
-      - uses: Malix-Labs/CIX/.github/actions/nix-setup@main
+      - uses: $/.github/actions/nix-setup
       - name: "Bump version, update changelog, and publish release"
         run: |
           git config user.name "github-actions[bot]"
