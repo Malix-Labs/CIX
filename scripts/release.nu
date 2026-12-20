@@ -1,6 +1,6 @@
 # Bump version, update CHANGELOG.md, push tag, and publish a release.
 #
-# Run locally with `nix develop --command nu scripts/release.nu --dry-run`.
+# Run locally with `nix run .#release -- --dry-run`.
 def main [--dry-run] {
     let check = cog bump --auto --dry-run | complete
     if $check.exit_code != 0 {

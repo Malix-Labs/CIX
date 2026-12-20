@@ -85,6 +85,22 @@
 
           cix-plan = mkCixApp "cix-plan" [ ];
           cix-run = mkCixApp "cix-run" [ inputs'.nix-fast-build.packages.default ];
+          release = pkgs.writers.writeNuBin "release" {
+            makeWrapperArgs = [
+              "--prefix"
+              "PATH"
+              ":"
+              (lib.makeBinPath (
+                with pkgs;
+                [
+                  cocogitto
+                  git-cliff
+                  gh
+                  git
+                ]
+              ))
+            ];
+          } (lib.readFile ./scripts/release.nu);
         in
         {
           _module.args.pkgs = inputs'.nixpkgs.legacyPackages;
@@ -94,7 +110,7 @@
           ];
 
           packages = {
-            inherit cix-plan cix-run;
+            inherit cix-plan cix-run release;
             default = cix-run;
           };
 
