@@ -1,0 +1,26 @@
+# Changelog
+
+## [0.1.0] - 2026-12-20
+
+### Bug Fixes
+
+- **ci:** remove caller concurrency block auto-merged into reusable workflows (<https://github.com/Malix-Labs/CIX/commit/2edd72ca3e4fe7961947d02772aa22033e0c30ad>)
+- **merge:** preserve CIX reusable workflows (<https://github.com/Malix-Labs/CIX/commit/97464ad7de33b9b9917d8104b6ed8febffe98643>)
+- **ci:** only run hestia-gc on push workflow_run events (<https://github.com/Malix-Labs/CIX/commit/b8b275da5245cf95e860786ef8e8cf3052d382bf>)
+- **scripts:** harden impure-env handling and deduplicate planned systems (<https://github.com/Malix-Labs/CIX/commit/54ca8d0b879c9df83cb2882377f23f7250667bce>)
+- **load-secret-env:** strip trailing CR and skip empty values (<https://github.com/Malix-Labs/CIX/commit/8b7e71b7c9f8fd7e836ad5f594972bf838f61b8c>)
+- **nix-setup:** respect working_directory and bump schemas-evaluator (<https://github.com/Malix-Labs/CIX/commit/952d10766729b190e2c780cb287eeb5d0b029a84>)
+- **plan:** forward target flake nixConfig experimental-features to nix eval (<https://github.com/Malix-Labs/CIX/commit/88c93cff9174b0ff892e78ac72a36a0955635077>)
+- **plan:** use lazy inventory and accept-flake-config in cix-plan (<https://github.com/Malix-Labs/CIX/commit/854fdbfc6ac39fa49af583c903aa60e1d52650a1>)
+
+### Features
+
+- **ci:** add extra_args to nix-check and log skipped systems in cix-plan (<https://github.com/Malix-Labs/CIX/commit/18c189b424d19621875ef762a03d1493df85889a>)
+- **ci:** add hestia toggle, extra_args passthrough, and matrix outputs (<https://github.com/Malix-Labs/CIX/commit/1d6bf9697753ce9c98daab5d8f3c3b833abbac03>)
+- add CIX tooling (cix-plan, cix-run) and reusable CI workflows (<https://github.com/Malix-Labs/CIX/commit/de86cfb29c7f6240a33cb8ac27ae36848230e873>)
+
+### Update
+
+- **nix:** bump schemas-evaluator (<https://github.com/Malix-Labs/CIX/commit/926de54cc89e8bf3c94c61bcf7963ff3c0bd96aa>)
+- **nix:** bump schemas-evaluator (<https://github.com/Malix-Labs/CIX/commit/c4ad80303f113bdafee9237f7dc2912a6247012f>)
+- **nix:** bump schemas-evaluator (<https://github.com/Malix-Labs/CIX/commit/534bee6c3d9dfa7ab28738d635ad673ecc96aae1>)
