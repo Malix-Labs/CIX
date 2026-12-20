@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.0] - 2026-12-20
+
+### Features
+
+- **release:** package scripts/release.nu as packages.release (<https://github.com/Malix-Labs/CIX/commit/14c0a8af3849d0b0bf54b4268e3228185468405e>)
+
 ## [0.1.0] - 2026-12-20
 
 ### Bug Fixes
