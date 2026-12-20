@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.1] - 2026-12-20
+
+### Bug Fixes
+
+- **release:** push tag explicitly instead of --follow-tags (<https://github.com/Malix-Labs/CIX/commit/d101b47f87ccdf55025951fa9ad7961fd9675419>)
+
 ## [0.2.0] - 2026-12-20
 
 ### Features
