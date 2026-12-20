@@ -35,6 +35,9 @@ on:
       env:
         description: "Optional KEY=VALUE lines of secret env vars to mask, export, and forward to Nix FOD builders"
 
+concurrency:
+  group: "${{ github.workflow }}-caller-${{ github.event.pull_request.number || github.ref }}"
+
 permissions: {}
 
 jobs:
