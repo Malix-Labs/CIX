@@ -1,6 +1,7 @@
 name: "Checks"
 
-on:
+# Callers own the concurrency group so caller and callee never share the same group.
+on: # arbitre ignore=concurrency-limits
   workflow_dispatch:
     inputs: &inputs
       working-directory:
@@ -41,6 +42,7 @@ jobs:
   plan:
     name: "Plan"
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
       actions: read
@@ -64,7 +66,8 @@ jobs:
           paths: ${{ inputs.paths }}
           runner_overrides: ${{ inputs.runner-overrides }}
 
-  check:
+  # Heavy Nix checks (e.g. full NixOS closures) can approach GitHub's 360m default.
+  check: # arbitre ignore=missing-timeout
     name: "${{ matrix.system }}"
     needs: plan
     if: fromJSON(needs.plan.outputs.matrix).include[0] != null

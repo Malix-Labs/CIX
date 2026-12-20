@@ -2,12 +2,10 @@ name: "Nix Setup"
 description: "Sets up Nix and Nix-tailored GitHub Caching"
 inputs:
   reclaim:
-    description: "Whether to run disk space reclamation (Malix-Labs/GitHub-Action_Nix-Reclaim)"
-    type: boolean # Future compatibility: action metadata syntax does not support types yet (forced to string, see https://docs.github.com/en/actions/sharing-automations/creating-actions/metadata-syntax-for-github-actions#inputs)
+    description: "Whether to run disk space reclamation (Malix-Labs/GitHub-Action_Nix-Reclaim, boolean string)"
     default: false
   hestia:
-    description: "Whether to enable Mic92/hestia GitHub Actions binary caching"
-    type: boolean
+    description: "Whether to enable Mic92/hestia GitHub Actions binary caching (boolean string)"
     default: true
   working_directory:
     description: "Path to directory containing flake.nix"
@@ -29,7 +27,7 @@ runs:
   steps:
     - if: ${{ fromJSON(inputs.reclaim) }}
       uses: Malix-Labs/GitHub-Action_Nix-Reclaim@v2.0.0
-    - uses: DeterminateSystems/nix-installer-action@v22
+    - uses: DeterminateSystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25 # v22
       with:
         github-token: ${{ env.GITHUB_TOKEN || github.token }}
         extra-conf: |
@@ -53,7 +51,7 @@ runs:
         names=$(printf '%s\n' "$keys" | tr -s '[:space:]' '\n' | grep -v '^$' | cut -d: -f1 | sort -u | paste -sd ' ' -)
         echo "names=${names:-cache.nixos.org-1}" >> "$GITHUB_OUTPUT"
     - if: ${{ fromJSON(inputs.hestia) }}
-      uses: Mic92/hestia@v3
+      uses: Mic92/hestia@dfed9ced335d28978ba74e513939a10db1f71025 # v3
       with:
         upstream-cache-filter: true
         upstream-cache-key-names: ${{ steps.upstream-keys.outputs.names }}
