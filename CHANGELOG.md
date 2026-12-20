@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.2] - 2026-12-20
+
+### Bug Fixes
+
+- **release:** skip publishing when cog bump creates no new tag (<https://github.com/Malix-Labs/CIX/commit/dff832f5bce7cd39a87e22d19a00483cffcbef32>)
+
 ## [0.2.1] - 2026-12-20
 
 ### Bug Fixes
