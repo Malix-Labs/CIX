@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.0] - 2026-12-22
+
+### Features
+
+- **release:** gate on templateNix.release.enable and use cog-config SSoT (<https://github.com/Malix-Labs/CIX/commit/9ce5c4755dc6894db22b116d04577fabebb6a4ca>)
+
 ## [0.2.2] - 2026-12-20
 
 ### Bug Fixes
