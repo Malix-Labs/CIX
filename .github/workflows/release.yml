@@ -33,4 +33,4 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          nix run .#release
+          nix run github:Malix-Labs/CIX#release
