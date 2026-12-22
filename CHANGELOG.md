@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.0] - 2026-12-22
+
+### Features
+
+- **ci:** emit error annotations and job summaries on build/check failures (<https://github.com/Malix-Labs/CIX/commit/8d10e3cf0a465fdd5073def7d9895dc4ab162dd9>)
+
 ## [0.3.1] - 2026-12-22
 
 ### Bug Fixes
