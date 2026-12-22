@@ -105,9 +105,12 @@
         {
           _module.args.pkgs = inputs'.nixpkgs.legacyPackages;
 
-          templateNix.devShell.packages = with pkgs; [
-            jq
-          ];
+          templateNix = {
+            devShell.packages = with pkgs; [
+              jq
+            ];
+            release.enable = true;
+          };
 
           packages = {
             inherit cix-plan cix-run release;
