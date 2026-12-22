@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.1] - 2026-12-22
+
+### Bug Fixes
+
+- **release:** invoke github:Malix-Labs/CIX#release for external callers (<https://github.com/Malix-Labs/CIX/commit/0122b1d80dc4049b120f15a2a19f1880f0ab82d3>)
+
 ## [0.3.0] - 2026-12-22
 
 ### Features
