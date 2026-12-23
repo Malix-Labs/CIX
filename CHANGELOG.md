@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.0] - 2026-12-23
+
+### Features
+
+- **ci:** add reusable release-assets workflow (<https://github.com/Malix-Labs/CIX/commit/f401768ffe97a56b872830c8e6ebf4d8bdebe367>)
+
 ## [0.4.0] - 2026-12-22
 
 ### Features
