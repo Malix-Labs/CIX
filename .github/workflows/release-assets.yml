@@ -48,6 +48,11 @@ on: # arbitre ignore=concurrency-limits
         required: false
         type: boolean
         default: true
+      enable-userns:
+        description: "Allow unprivileged user namespaces on Linux runners (needed by systemd-repart on Ubuntu 24.04+/26.04)"
+        required: false
+        type: boolean
+        default: false
     secrets:
       token:
         description: "Optional auth token for external access"
@@ -108,6 +113,10 @@ jobs:
           reclaim: true
           working_directory: ${{ inputs.working-directory }}
           extra_conf: ${{ inputs.extra-conf }}
+
+      - name: "Enable unprivileged user namespaces"
+        if: inputs.enable-userns && runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
 
       - name: "Build package (${{ matrix.system }})"
         working-directory: ${{ inputs.working-directory }}
