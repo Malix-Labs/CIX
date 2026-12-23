@@ -1,0 +1,152 @@
+name: "Release Assets"
+
+# Callers own the concurrency group so caller and callee never share the same group.
+on: # arbitre ignore=concurrency-limits
+  workflow_call:
+    inputs:
+      package:
+        description: "Flake package name under packages.<system>.<package> to build and upload"
+        required: true
+        type: string
+      asset-prefix:
+        description: "Filename prefix for uploaded assets (e.g. nixos-oci -> nixos-oci-x86_64.qcow2)"
+        required: false
+        type: string
+        default: ""
+      file-patterns:
+        description: "Space-separated glob patterns to match inside the built result directory"
+        required: false
+        type: string
+        default: "*.qcow2 *.img *.iso *.wim"
+      tag:
+        description: "Release tag to upload assets to (defaults to github.event.release.tag_name)"
+        required: false
+        type: string
+        default: ""
+      working-directory:
+        description: "Path to directory containing flake.nix"
+        required: false
+        type: string
+        default: "."
+      systems:
+        description: "Optional comma-separated Nix systems filter (empty = auto-detect)"
+        required: false
+        type: string
+        default: ""
+      runner-overrides:
+        description: "Optional JSON object mapping Nix system -> GitHub runner label(s)"
+        required: false
+        type: string
+        default: ""
+      extra-conf:
+        description: "Additional configuration appended to nix.conf (passed to nix-installer-action)"
+        required: false
+        type: string
+        default: ""
+      checksum:
+        description: "Also upload a .sha256 file alongside each asset"
+        required: false
+        type: boolean
+        default: true
+    secrets:
+      token:
+        description: "Optional auth token for external access"
+
+permissions: {}
+
+jobs:
+  plan:
+    name: "Plan"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    env:
+      GITHUB_TOKEN: ${{ secrets.token || github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.event.release.tag_name || github.ref }}
+          persist-credentials: false
+      - uses: $/.github/actions/nix-setup
+        with:
+          working_directory: ${{ inputs.working-directory }}
+          extra_conf: ${{ inputs.extra-conf }}
+      - id: plan
+        uses: $/.github/actions/cix-plan
+        with:
+          working_directory: ${{ inputs.working-directory }}
+          systems: ${{ inputs.systems }}
+          runner_overrides: ${{ inputs.runner-overrides }}
+
+  publish: # arbitre ignore=missing-timeout
+    name: "Publish (${{ matrix.system }})"
+    needs: plan
+    if: fromJSON(needs.plan.outputs.matrix).include[0] != null
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.runs-on }}
+    permissions:
+      contents: write # arbitre ignore=excessive-permissions
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GITHUB_TOKEN: ${{ secrets.token || github.token }}
+      RELEASE_TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      ASSET_PREFIX: ${{ inputs.asset-prefix || inputs.package }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          persist-credentials: false
+
+      - uses: $/.github/actions/nix-setup
+        with:
+          reclaim: true
+          working_directory: ${{ inputs.working-directory }}
+          extra_conf: ${{ inputs.extra-conf }}
+
+      - name: "Build package (${{ matrix.system }})"
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          SYSTEM: ${{ matrix.system }}
+          PACKAGE: ${{ inputs.package }}
+        run: |
+          nix build ".#packages.${SYSTEM}.${PACKAGE}" --out-link result
+
+      - name: "Package & upload assets"
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          SYSTEM: ${{ matrix.system }}
+          FILE_PATTERNS: ${{ inputs.file-patterns }}
+          CHECKSUM: ${{ inputs.checksum }}
+        run: |
+          set -euo pipefail
+          test -n "$RELEASE_TAG" || { echo "::error::No release tag provided or found in event payload"; exit 1; }
+          arch="${SYSTEM%-linux}"
+          arch="${arch%-darwin}"
+
+          assets=()
+          for pattern in $FILE_PATTERNS; do
+            while IFS= read -r match; do
+              [ -n "$match" ] || continue
+              ext="${match##*.}"
+              out="${ASSET_PREFIX}-${arch}.${ext}"
+              cp "$match" "$out"
+              assets+=("$out")
+              if [ "$CHECKSUM" = "true" ]; then
+                sha256sum "$out" > "${out}.sha256"
+                assets+=("${out}.sha256")
+              fi
+            done < <(find -L result -maxdepth 2 -type f -name "$pattern" | sort)
+          done
+
+          if [ "${#assets[@]}" -eq 0 ]; then
+            echo "::error::No build artifacts matched patterns (${FILE_PATTERNS}) under result/"
+            exit 1
+          fi
+
+          gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
