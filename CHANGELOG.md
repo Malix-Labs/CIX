@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.6.0] - 2026-12-23
+
+### Features
+
+- **ci:** add opt-in enable-userns input for build and release-assets (<https://github.com/Malix-Labs/CIX/commit/111134ec81b4d3da42487f3cc0458308fe91dd8d>)
+
 ## [0.5.1] - 2026-12-23
 
 ### Bug Fixes
