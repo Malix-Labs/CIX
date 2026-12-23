@@ -6,10 +6,12 @@ on: # arbitre ignore=concurrency-limits
       - main
   workflow_dispatch:
   workflow_call:
-    secrets:
-      token:
-        description: "Optional token (e.g. GitHub App token) so created releases trigger downstream workflows"
+    inputs:
+      environment:
+        description: "Optional GitHub Environment containing CLIENT_ID, USER_ID vars and PRIVATE_KEY secret for minting a GitHub App token"
         required: false
+        type: string
+        default: ""
 
 concurrency:
   group: "release"
@@ -22,19 +24,39 @@ jobs:
     name: "Release"
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    environment: ${{ inputs.environment }}
     permissions:
       contents: write # arbitre ignore=excessive-permissions
-    env:
-      GH_TOKEN: ${{ secrets.token || github.token }}
-      GITHUB_TOKEN: ${{ secrets.token || github.token }}
     steps:
+      - name: "Mint GitHub App token"
+        id: app-token
+        if: inputs.environment != ''
+        uses: actions/create-github-app-token@v3.4.0
+        with:
+          client-id: ${{ vars.CLIENT_ID }}
+          private-key: ${{ secrets.PRIVATE_KEY }}
+          permission-contents: "write"
+
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: true # arbitre ignore=artipacked
+          token: ${{ steps.app-token.outputs.token || github.token }}
+
       - uses: $/.github/actions/nix-setup
+
       - name: "Bump version, update changelog, and publish release"
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          APP_USER_ID: ${{ vars.USER_ID }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -n "$APP_SLUG" ]; then
+            git config user.name "${APP_SLUG}[bot]"
+            git config user.email "${APP_USER_ID}+${APP_SLUG}[bot]@users.noreply.github.com"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          fi
           nix run github:Malix-Labs/CIX#release
