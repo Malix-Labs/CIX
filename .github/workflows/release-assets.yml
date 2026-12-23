@@ -129,24 +129,40 @@ jobs:
           arch="${SYSTEM%-linux}"
           arch="${arch%-darwin}"
 
-          assets=()
+          matches=()
           for pattern in $FILE_PATTERNS; do
             while IFS= read -r match; do
               [ -n "$match" ] || continue
-              ext="${match##*.}"
-              out="${ASSET_PREFIX}-${arch}.${ext}"
-              cp "$match" "$out"
-              assets+=("$out")
-              if [ "$CHECKSUM" = "true" ]; then
-                sha256sum "$out" > "${out}.sha256"
-                assets+=("${out}.sha256")
-              fi
+              matches+=("$match")
             done < <(find -L result -maxdepth 2 -type f -name "$pattern" | sort)
           done
 
-          if [ "${#assets[@]}" -eq 0 ]; then
+          if [ "${#matches[@]}" -eq 0 ]; then
             echo "::error::No build artifacts matched patterns (${FILE_PATTERNS}) under result/"
             exit 1
           fi
+
+          # Count matches per extension so multiple files with the same extension never overwrite each other.
+          declare -A ext_counts=()
+          for match in "${matches[@]}"; do
+            ext="${match##*.}"
+            ext_counts["$ext"]=$(( ${ext_counts["$ext"]:-0} + 1 ))
+          done
+
+          assets=()
+          for match in "${matches[@]}"; do
+            ext="${match##*.}"
+            if [ "${ext_counts["$ext"]}" -eq 1 ]; then
+              out="${ASSET_PREFIX}-${arch}.${ext}"
+            else
+              out="${ASSET_PREFIX}-${arch}-$(basename "$match")"
+            fi
+            cp "$match" "$out"
+            assets+=("$out")
+            if [ "$CHECKSUM" = "true" ]; then
+              sha256sum "$out" > "${out}.sha256"
+              assets+=("${out}.sha256")
+            fi
+          done
 
           gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
