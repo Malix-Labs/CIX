@@ -135,8 +135,6 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$RELEASE_TAG" || { echo "::error::No release tag provided or found in event payload"; exit 1; }
-          arch="${SYSTEM%-linux}"
-          arch="${arch%-darwin}"
 
           matches=()
           for pattern in $FILE_PATTERNS; do
@@ -162,9 +160,9 @@ jobs:
           for match in "${matches[@]}"; do
             ext="${match##*.}"
             if [ "${ext_counts["$ext"]}" -eq 1 ]; then
-              out="${ASSET_PREFIX}-${arch}.${ext}"
+              out="${ASSET_PREFIX}-${SYSTEM}.${ext}"
             else
-              out="${ASSET_PREFIX}-${arch}-$(basename "$match")"
+              out="${ASSET_PREFIX}-${SYSTEM}-$(basename "$match")"
             fi
             cp "$match" "$out"
             assets+=("$out")

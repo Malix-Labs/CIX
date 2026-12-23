@@ -6,6 +6,10 @@ on: # arbitre ignore=concurrency-limits
       - main
   workflow_dispatch:
   workflow_call:
+    secrets:
+      token:
+        description: "Optional token (e.g. GitHub App token) so created releases trigger downstream workflows"
+        required: false
 
 concurrency:
   group: "release"
@@ -21,8 +25,8 @@ jobs:
     permissions:
       contents: write # arbitre ignore=excessive-permissions
     env:
-      GH_TOKEN: ${{ github.token }}
-      GITHUB_TOKEN: ${{ github.token }}
+      GH_TOKEN: ${{ secrets.token || github.token }}
+      GITHUB_TOKEN: ${{ secrets.token || github.token }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
