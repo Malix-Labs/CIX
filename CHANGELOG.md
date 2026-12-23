@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.1] - 2026-12-23
+
+### Bug Fixes
+
+- **ci:** avoid release asset filename collisions (<https://github.com/Malix-Labs/CIX/commit/ed4890bd6d082bffa2e134b6745f2077d2e5b990>)
+
 ## [0.5.0] - 2026-12-23
 
 ### Features
