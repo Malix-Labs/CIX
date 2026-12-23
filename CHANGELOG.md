@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.0] - 2026-12-23
+
+### Features
+
+- **ci:** support optional GitHub App environment in release workflow (<https://github.com/Malix-Labs/CIX/commit/7868428f119fec69b4ca36caf37638b0173281f6>)
+
 ## [0.7.0] - 2026-12-23
 
 ### Features
