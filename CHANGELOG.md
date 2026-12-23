@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.0] - 2026-12-23
+
+### Features
+
+- **ci:** accept optional token in release and keep full system in asset names (<https://github.com/Malix-Labs/CIX/commit/6b19cfd4c13566d2f42c9fd45e4bf196a88a03e6>)
+
 ## [0.6.0] - 2026-12-23
 
 ### Features
