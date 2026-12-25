@@ -28,6 +28,10 @@ on: # arbitre ignore=concurrency-limits
         description: "Allow unprivileged user namespaces on Linux runners (needed by systemd-repart on Ubuntu 24.04+/26.04)"
         type: boolean
         default: false
+      no-hook:
+        description: "Disable Hestia post-build-hook and register only final build output closures via hestia hook"
+        type: boolean
+        default: false
   workflow_call:
     inputs: *inputs
     outputs:
@@ -95,6 +99,7 @@ jobs:
           working_directory: ${{ inputs.working-directory }}
           extra_conf: ${{ inputs.extra-conf }}
           secret_env: ${{ secrets.env }}
+          no_hook: ${{ inputs.no-hook }}
       - name: "Enable unprivileged user namespaces"
         if: inputs.enable-userns && runner.os == 'Linux'
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
