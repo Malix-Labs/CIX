@@ -32,6 +32,6 @@ jobs:
     permissions:
       actions: write
     steps:
-      - uses: Mic92/hestia/gc@v3
+      - uses: Mic92/hestia/gc@v3.2.0
         with:
           github-token: ${{ secrets.token || github.token }}
