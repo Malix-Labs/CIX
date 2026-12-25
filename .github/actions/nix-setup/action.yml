@@ -7,6 +7,9 @@ inputs:
   hestia:
     description: "Whether to enable Mic92/hestia GitHub Actions binary caching (boolean string)"
     default: true
+  no_hook:
+    description: "Skip installing Hestia post-build-hook so callers register final runtime outputs explicitly (boolean string)"
+    default: false
   working_directory:
     description: "Path to directory containing flake.nix"
     default: "."
@@ -55,6 +58,10 @@ runs:
       with:
         upstream-cache-filter: true
         upstream-cache-key-names: ${{ steps.upstream-keys.outputs.names }}
+        no-hook: ${{ inputs.no_hook }}
+    - if: ${{ fromJSON(inputs.hestia) && fromJSON(inputs.no_hook) }}
+      shell: bash
+      run: echo "HESTIA_NO_HOOK=true" >> "$GITHUB_ENV"
     - id: load-secret-env
       if: inputs.secret_env != ''
       uses: Malix-Labs/GitHub-Action_Load-Secret-Env@v1.0.0
