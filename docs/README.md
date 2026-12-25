@@ -64,7 +64,8 @@ Garbage-collects the `Mic92/hestia` GitHub Actions cache on schedule,
 
 - `nix-setup` (`.github/actions/nix-setup`): optional `Nix-Reclaim`
 	(`reclaim`), `nix-installer-action@v22` (`extra_conf`), optional
-	`Mic92/hestia@v3` (`hestia`, default `true`), and optional `secret_env`
+	`Mic92/hestia@v3` (`hestia`, default `true`; `skip_fods`, default `true`),
+	and optional `secret_env`
 	(masks, exports, and returns space-separated names in `outputs.keys`).
 - `cix-plan` (`.github/actions/cix-plan`): detects systems with `cix-plan` and
 	builds the GitHub Actions `matrix` JSON output.
