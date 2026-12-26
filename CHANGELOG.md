@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.1] - 2026-12-26
+
+### Bug Fixes
+
+- **ci:** collapse failure log tail and separate chained errors (<https://github.com/Malix-Labs/CIX/commit/c592a6c87e3e970140c5ec2bad01a184f541bc92>)
+
 ## [0.8.0] - 2026-12-23
 
 ### Features
