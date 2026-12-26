@@ -1,3 +1,9 @@
+const DEFAULT_RUNNERS = {
+    "x86_64-linux": "ubuntu-latest"
+    "aarch64-linux": "ubuntu-26.04-arm"
+    "aarch64-darwin": "macos-latest"
+}
+
 export def filter-systems [raw: list<string>, systems: string] {
     let filtered = if ($systems | is-empty) {
         $raw
@@ -13,7 +19,44 @@ export def filter-systems [raw: list<string>, systems: string] {
     $filtered | uniq | sort
 }
 
-def main [target: string = ".", --paths: string = "", --systems: string = ""] {
+export def build-matrix [systems: list<string>, runner_overrides: string = "{}"] {
+    let overrides = if ($runner_overrides | str trim | is-empty) {
+        {}
+    } else {
+        $runner_overrides | from json
+    }
+    let runners = $DEFAULT_RUNNERS | merge $overrides
+
+    let skipped = (
+        $systems | where {|sys|
+            let r = $runners | get -o $sys
+            ($r == null) or ($r == false)
+        }
+    )
+    if ($skipped | is-not-empty) {
+        print --stderr $"Skipping systems without runner mapping: ($skipped | str join ', ')"
+    }
+
+    let include = (
+        $systems
+        | where {|sys|
+            let r = $runners | get -o $sys
+            ($r != null) and ($r != false)
+        }
+        | each {|sys|
+            {system: $sys, "runs-on": ($runners | get $sys)}
+        }
+    )
+    {include: $include}
+}
+
+def main [
+    target: string = "."
+    --paths: string = ""
+    --systems: string = ""
+    --matrix
+    --runner-overrides: string = "{}"
+] {
     let is_dir = ($target | path exists) and (($target | path type) == "dir")
     let abs_dir = if $is_dir {
         $target | path expand
@@ -43,5 +86,10 @@ def main [target: string = ".", --paths: string = "", --systems: string = ""] {
         nix eval --impure --json --option accept-flake-config true ...$extra_args --file $env.CIX_PLAN_NIX
         | from json
     )
-    filter-systems $raw $systems | to json --raw
+    let filtered = (filter-systems $raw $systems)
+    if $matrix {
+        build-matrix $filtered $runner_overrides | to json --raw
+    } else {
+        $filtered | to json --raw
+    }
 }

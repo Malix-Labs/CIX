@@ -1,6 +1,6 @@
 use std/assert
 use ../scripts/cix-run.nu resolve-impure-env
-use ../scripts/cix-plan.nu filter-systems
+use ../scripts/cix-plan.nu [filter-systems build-matrix]
 
 # 1. resolve-impure-env: NAME, NAME:SOURCE, NAME=VALUE, tabs, multiline, unset env
 with-env { GITHUB_TOKEN: "tok1" } {
@@ -51,5 +51,22 @@ assert equal (
     "aarch64-darwin"
     "x86_64-linux"
 ]
+
+# 3. build-matrix: defaults, overrides, disabling with false/null, skipping unmapped
+assert equal (
+    build-matrix ["aarch64-linux" "x86_64-linux"] ""
+) {
+    include: [
+        {system: "aarch64-linux", "runs-on": "ubuntu-26.04-arm"}
+        {system: "x86_64-linux", "runs-on": "ubuntu-latest"}
+    ]
+}
+assert equal (
+    build-matrix ["aarch64-darwin" "riscv64-linux" "x86_64-linux" "aarch64-linux"] '{"x86_64-linux": "self-hosted", "aarch64-darwin": false, "aarch64-linux": null}'
+) {
+    include: [
+        {system: "x86_64-linux", "runs-on": "self-hosted"}
+    ]
+}
 
 print "All CIX unit tests passed."

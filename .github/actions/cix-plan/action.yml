@@ -30,7 +30,7 @@ runs:
         PATHS_JSON: ${{ inputs.paths }}
         RUNNER_OVERRIDES: ${{ inputs.runner_overrides }}
       run: |
-        ARGS=()
+        ARGS=(--matrix --runner-overrides "${RUNNER_OVERRIDES:-{}}")
         if [ -n "$PATHS_JSON" ]; then
           ARGS+=(--paths "$PATHS_JSON")
         fi
@@ -39,32 +39,7 @@ runs:
         fi
         ARGS+=("${WORKING_DIR:-.}")
 
-        DETECTED=$(nix run "${{ github.action_path }}/../../..#cix-plan" -- "${ARGS[@]}")
-
-        DEFAULT_RUNNERS='{
-          "x86_64-linux": "ubuntu-latest",
-          "aarch64-linux": "ubuntu-26.04-arm",
-          "aarch64-darwin": "macos-latest"
-        }'
-
-        OVERRIDES="${RUNNER_OVERRIDES:-{}}"
-        MATRIX=$(jq -cn \
-          --argjson systems "$DETECTED" \
-          --argjson defaults "$DEFAULT_RUNNERS" \
-          --argjson overrides "$OVERRIDES" '
-          ($defaults + $overrides) as $runners
-          | (
-              [ $systems[] | select($runners[.] == null or $runners[.] == false) ]
-              | if length > 0 then ("Skipping systems without runner mapping: " + join(", ") + "\n" | stderr | empty) else empty end
-            ),
-            {
-              include: [
-                $systems[] as $sys
-                | select($runners[$sys] != null and $runners[$sys] != false)
-                | { system: $sys, "runs-on": $runners[$sys] }
-              ]
-            }
-        ')
+        MATRIX=$(nix run "${{ github.action_path }}/../../..#cix-plan" -- "${ARGS[@]}")
 
         echo "Planned matrix: $MATRIX"
         echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
