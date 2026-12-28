@@ -1,19 +1,37 @@
 name: "Hestia Cache GC"
 
-# Callee (Malix-Labs/CIX) already sets `concurrency: { group: hestia-gc }`.
-on: # arbitre ignore=concurrency-limits
+on:
+  # No untrusted code checkout; gated to default-branch push completions.
   workflow_run: # zizmor: ignore[dangerous-triggers]
     workflows: ["Build"]
     types: [completed]
   schedule:
     - cron: "0 0 * * 1,4"
   workflow_dispatch:
+  workflow_call:
+    secrets:
+      token:
+        description: "Optional auth token"
 
-permissions: {}
+concurrency:
+  group: hestia-gc
 
 jobs:
   gc:
+    name: "Garbage Collect Hestia Cache"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch == github.event.repository.default_branch
+      )
+    # Note: workflow_call callers must grant `actions: write`.
     permissions:
-      actions: write # arbitre ignore=excessive-permissions
-    uses: Malix-Labs/CIX/.github/workflows/hestia-gc.yml@v0.1.0
-    secrets: inherit # zizmor: ignore[secrets-inherit]
+      actions: write
+    steps:
+      - uses: Mic92/hestia/gc@v3.2.0
+        with:
+          github-token: ${{ secrets.token || github.token }}
