@@ -72,16 +72,24 @@
 
           mkCixApp =
             name: runtimeInputs:
-            pkgs.writers.writeNuBin name {
-              makeWrapperArgs =
-                wrapperArgs
-                ++ lib.optionals (runtimeInputs != [ ]) [
-                  "--prefix"
-                  "PATH"
-                  ":"
-                  (lib.makeBinPath runtimeInputs)
-                ];
-            } (lib.readFile (./scripts + "/${name}.nu"));
+            pkgs.runCommand name
+              {
+                nativeBuildInputs = [ pkgs.makeWrapper ];
+              }
+              ''
+                mkdir -p $out/bin
+                makeWrapper ${lib.getExe pkgs.nushell} $out/bin/${name} \
+                  --add-flags "${./scripts}/${name}.nu" \
+                  ${lib.escapeShellArgs (
+                    wrapperArgs
+                    ++ lib.optionals (runtimeInputs != [ ]) [
+                      "--prefix"
+                      "PATH"
+                      ":"
+                      (lib.makeBinPath runtimeInputs)
+                    ]
+                  )}
+              '';
 
           cix-plan = mkCixApp "cix-plan" [ ];
           cix-run = mkCixApp "cix-run" [ inputs'.nix-fast-build.packages.default ];

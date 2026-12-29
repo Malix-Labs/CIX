@@ -49,5 +49,4 @@ runs:
           ARGS+=(-- "${extra[@]}")
         fi
 
-        "${{ github.action_path }}/../../scripts/run-with-summary.sh" "CIX Build (${TARGET_SYSTEM:-host})" \
-          nix run "${{ github.action_path }}/../../..#cix-run" -- "${ARGS[@]}"
+        nix run "${{ github.action_path }}/../../..#cix-run" -- "${ARGS[@]}"

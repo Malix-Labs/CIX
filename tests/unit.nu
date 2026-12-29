@@ -1,20 +1,23 @@
 use std/assert
 use ../scripts/cix-run.nu [resolve-impure-env resolve-target]
 use ../scripts/cix-plan.nu [filter-systems build-matrix]
+use ../scripts/ci-report.nu [format-annotation normalize-repo-path parse-junit-report parse-nix-json-events]
 
 # 1. resolve-impure-env: NAME, NAME:SOURCE, NAME=VALUE, tabs, multiline, unset env
-with-env { GITHUB_TOKEN: "tok1" } {
-  let res = (resolve-impure-env "GITHUB_TOKEN\tNODE_AUTH_TOKEN:GITHUB_TOKEN\nNPM_CONFIG_REGISTRY=https://npm.pkg.github.com MISSING EMPTY=")
-  assert equal $res [
-    "GITHUB_TOKEN=tok1"
-    "NODE_AUTH_TOKEN=tok1"
-    "NPM_CONFIG_REGISTRY=https://npm.pkg.github.com"
-  ]
+with-env {GITHUB_TOKEN: "tok1"} {
+    let res = (
+        resolve-impure-env "GITHUB_TOKEN\tNODE_AUTH_TOKEN:GITHUB_TOKEN\nNPM_CONFIG_REGISTRY=https://npm.pkg.github.com MISSING EMPTY="
+    )
+    assert equal $res [
+        "GITHUB_TOKEN=tok1"
+        "NODE_AUTH_TOKEN=tok1"
+        "NPM_CONFIG_REGISTRY=https://npm.pkg.github.com"
+    ]
 }
 assert equal (resolve-impure-env "") []
 
 # Error cases for resolve-impure-env
-for bad in ["=val", ":GITHUB_TOKEN", "NODE_AUTH_TOKEN:"] {
+for bad in ["=val" ":GITHUB_TOKEN" "NODE_AUTH_TOKEN:"] {
     let failed = try {
         resolve-impure-env $bad | ignore
         false
@@ -25,16 +28,16 @@ for bad in ["=val", ":GITHUB_TOKEN", "NODE_AUTH_TOKEN:"] {
 }
 
 # Reject env values containing spaces or newlines
-for bad_val in ["hello world", "line1\nline2", "tab\there"] {
-    with-env { BAD_SECRET: $bad_val } {
-    let failed = try {
-      resolve-impure-env "BAD_SECRET" | ignore
-      false
-    } catch {
-      true
+for bad_val in ["hello world" "line1\nline2" "tab\there"] {
+    with-env {BAD_SECRET: $bad_val} {
+        let failed = try {
+            resolve-impure-env "BAD_SECRET" | ignore
+            false
+        } catch {
+            true
+        }
+        assert $failed "expected resolve-impure-env to fail on whitespace value"
     }
-    assert $failed $"expected resolve-impure-env to fail on whitespace value"
-  }
 }
 
 # 2. filter-systems
@@ -69,176 +72,81 @@ assert equal (
     ]
 }
 
-# 4. run-with-summary.sh: agnostic Nix failure reporting
-def run-summary-case [title: string, output: string, exit_code: int] {
-    let summary_file = (mktemp)
-    let input_file = (mktemp)
-    $output | save --force $input_file
-    let res = (
-        with-env {GITHUB_STEP_SUMMARY: $summary_file} {
-            ^bash .github/scripts/run-with-summary.sh $title bash -c $"cat '($input_file)'; exit ($exit_code)"
-            | complete
-        }
-    )
-    let summary = (open --raw $summary_file)
-    rm --force $summary_file $input_file
-    let annotations = (
-        $res.stdout
-        | lines
-        | where {|l| $l | str starts-with "::error " }
-    )
-    {exit_code: $res.exit_code, annotations: $annotations, summary: $summary}
-}
+# 4. resolve-target: expands local directories to absolute paths, leaves remote flake refs untouched
+assert ((resolve-target ".") | str starts-with "/")
+assert ((resolve-target "scripts") | str starts-with "/")
+assert equal (resolve-target "github:Malix-Labs/CIX") "github:Malix-Labs/CIX"
 
-# 4a. Success exits 0 with no annotations and empty summary
-let ok = (run-summary-case "CIX Check" "all good\n" 0)
-assert equal $ok.exit_code 0
-assert equal $ok.annotations []
-assert equal $ok.summary ""
+# 5. ci-report: format-annotation & normalize-repo-path
+assert equal (
+    format-annotation "CIX Check" "100% failed: a,b" --file "flake.nix" --line 15 --col 21
+) "::error file=flake.nix,line=15,col=21,title=CIX Check::100%25 failed: a,b"
+assert equal (
+    normalize-repo-path "/nix/store/hb8g2azlj33iwdw0yzm1fgk5gv35y9dw-source/cix-fixtures/eval-error/flake.nix:15:21"
+) "cix-fixtures/eval-error/flake.nix"
+assert equal (
+    normalize-repo-path "/home/runner/work/repo/repo/flake.nix:10:5" "/home/runner/work/repo/repo"
+) "flake.nix"
+assert equal (normalize-repo-path "«nix-internal»/derivation-internal.nix:38:12") ""
+assert equal (
+    normalize-repo-path "/nix/store/4pfn6lirlas4j97dirdkkarwf8rkhs8n-nixpkgs/lib/trivial.nix:1131:8"
+) ""
 
-# 4b. nix flake check + pre-commit hook failure (single combined annotation, no copying noise, no duplicate Cannot build)
-let check_out = "copying path '/nix/store/aaaa-foo' from 'https://cache.nixos.org'...
-❌ checks.x86_64-linux.pre-commit
-error: Cannot build '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-pre-commit-run.drv'.
-       Reason: builder failed with exit code 1.
-       Last 8 log lines:
-       > Running: $ prek run --all-files
-       > flake-checker............................................................Failed
-       > - hook id: flake-checker
-       > - exit code: 1
-       >
-       >   >>> Outdated Nixpkgs dependencies
-       >   > The nixpkgs-stable input is 34 days old
-       > statix...................................................................Passed
-       For full logs, run:
-         nix log /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-pre-commit-run.drv
-"
+# 6. parse-nix-json-events: structured Nix `--log-format internal-json` reporting
+# 6a. Eval error with inline file/line/col
+let eval_events = [
+    {
+        action: "msg"
+        level: 0
+        msg: "❌ \u{1b}[31;1mchecks.x86_64-linux.broken-check\u{1b}[0m"
+    }
+    {
+        action: "msg"
+        level: 0
+        file: "/repo/cix-fixtures/eval-error/flake.nix:15:21"
+        line: 15
+        column: 21
+        raw_msg: "attribute '\u{1b}[35;1mdoesNotExist\u{1b}[0m' missing"
+        msg: "error:\n  … while calling 'level3'\n  error: attribute 'doesNotExist' missing"
+    }
+]
 
-let r_check = (run-summary-case "CIX Check" $check_out 1)
-assert equal $r_check.exit_code 1
-assert equal $r_check.annotations [
-    "::error title=CIX Check — checks.x86_64-linux.pre-commit::flake-checker: The nixpkgs-stable input is 34 days old"
+let r_eval = (parse-nix-json-events $eval_events "CIX Check" --repo-root "/repo" --exit-code 1)
+assert equal $r_eval.annotations [
+    "::error file=cix-fixtures/eval-error/flake.nix,line=15,col=21,title=CIX Check — checks.x86_64-linux.broken-check::error: attribute 'doesNotExist' missing"
 ]
 assert (
-    $r_check.summary
-    | str contains "- **Failed target**: `checks.x86_64-linux.pre-commit`"
+    $r_eval.summary
+    | str contains "- **Failed target**: `checks.x86_64-linux.broken-check`"
 )
 assert (
-    $r_check.summary
-    | str contains "- **Failed hook**: `flake-checker`: The nixpkgs-stable input is 34 days old"
+    $r_eval.summary
+    | str contains "- **Error**: error: attribute 'doesNotExist' missing"
 )
-assert (not ($r_check.summary | str contains "Failure chain"))
-assert (not ($r_check.summary | str contains "copying path"))
 
-# 4c. Multiple failing hooks (agnostic diagnostic + modified files)
-let multi_hooks = "❌ checks.x86_64-linux.pre-commit
-error: Cannot build '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-pre-commit-run.drv'.
-       Last 8 log lines:
-       > - hook id: rumdl
-       > - exit code: 1
-       >   README.md:12:1: [MD013] Line too long
-       > - hook id: nufmt
-       > - files were modified by this hook
-       >   1 file was formatted
-       For full logs, run:
-"
-
-let r_hooks = (run-summary-case "CIX Check" $multi_hooks 1)
-assert equal $r_hooks.annotations [
-    "::error title=CIX Check — checks.x86_64-linux.pre-commit::rumdl: README.md:12:1: [MD013] Line too long"
-    "::error title=CIX Check — checks.x86_64-linux.pre-commit::nufmt: files were modified by this hook"
+# 6b. Mixed multi-check failure (unit-tests + pre-commit multi-hook)
+let mixed_events = [
+    {action: "msg", level: 0, msg: "❌ checks.x86_64-linux.unit-tests"}
+    {
+        action: "msg"
+        level: 0
+        raw_msg: "Cannot build '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-unit-tests.drv'.\nReason: builder failed with exit code 1.\nLast 2 log lines:\n> test_matrix ... FAILED\n> AssertionError: expected status 200, got 500\nFor full logs, run:"
+        msg: "error: Cannot build ..."
+    }
+    {action: "msg", level: 0, msg: "❌ checks.x86_64-linux.pre-commit"}
+    {
+        action: "msg"
+        level: 0
+        raw_msg: "Cannot build '/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-pre-commit-run.drv'.\nReason: builder failed with exit code 1.\nLast 9 log lines:\n> - hook id: flake-checker\n> - exit code: 1\n>   >>> Outdated Nixpkgs dependencies\n>   > The nixpkgs-stable input is 34 days old\n> - hook id: rumdl\n> - exit code: 1\n>   docs/README.md:12:1: [MD013] Line too long\n> - hook id: nufmt\n> - files were modified by this hook\nFor full logs, run:"
+        msg: "error: Cannot build ..."
+    }
 ]
-assert ($r_hooks.summary | str contains "- **Failed hooks**:")
 
-# 4d. Chained nix-fast-build failure (root error + derivation chain)
-let chained = "error: builder for '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bar.drv' failed with exit code 1
-error: 1 dependencies of derivation '/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-top.drv' failed to build
-error: Cannot build '/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-top.drv'.
-       Last 2 log lines:
-       > src/main.rs:10:5: error: mismatched types
-       > aborting due to 1 previous error
-       For full logs, run:
-Failed attributes: packages.x86_64-linux.top
-"
-
-let r_chain = (run-summary-case "CIX Build (x86_64-linux)" $chained 1)
-assert equal $r_chain.annotations [
-    "::error title=CIX Build (x86_64-linux) — packages.x86_64-linux.top::src/main.rs:10:5: error: mismatched types"
-]
-assert (
-    $r_chain.summary
-    | str contains "- **Failed target**: `packages.x86_64-linux.top`"
-)
-assert ($r_chain.summary | str contains "- **Failure chain**: `bar` → `top`")
-
-# 4e. Nix evaluation error (no derivation log block, filters progress/untrusted warnings)
-let eval_err = "warning: ignoring untrusted flake configuration setting 'log-lines'.
-Pass '--accept-flake-config' to trust it
-unpacking 'github:foo/bar' into the tarball cache...
-error: attribute 'missing' missing
-       at /nix/store/src/flake.nix:10:5:
-"
-
-let r_eval = (run-summary-case "CIX Check" $eval_err 1)
-assert equal $r_eval.annotations ["::error title=CIX Check::error: attribute 'missing' missing"]
-assert ($r_eval.summary | str contains "- **Error**: error: attribute 'missing' missing")
-assert (not ($r_eval.summary | str contains "unpacking"))
-assert (not ($r_eval.summary | str contains "ignoring untrusted"))
-
-# 4f. Generic unmatched failure falls back to exit code
-let r_gen = (run-summary-case "CIX Build (host)" "something broke\n" 2)
-assert equal $r_gen.exit_code 2
-assert equal $r_gen.annotations ["::error title=CIX Build (host)::Command exited with code 2"]
-assert ($r_gen.summary | str contains "- **Summary**: Command exited with code 2")
-
-# 4g. Determinate Nix bare `error:` trace header, two-line `Reason: 1 dependency failed.`, `❌ /nix/store/...drv^out`, and nix-fast-build wrapper
-let det_trace = "error:
-       … while calling the 'derivationStrict' builtin
-       error: unable to download 'https://cache.nixos.org/foo.narinfo': Timeout
-error: Cannot build '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-leaf.drv'.
-       Reason: builder failed with exit code 1.
-error: Cannot build '/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-top.drv'.
-       Reason: 1 dependency failed.
-❌ /nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-top.drv^out
-ERROR:nix_fast_build:nix-eval-jobs exited with 1
-"
-
-let r_det = (run-summary-case "CIX Build (x86_64-linux)" $det_trace 1)
-assert equal $r_det.annotations [
-    "::error title=CIX Build (x86_64-linux) — leaf::error: unable to download 'https://cache.nixos.org/foo.narinfo': Timeout"
-]
-assert ($r_det.summary | str contains "- **Failed derivation**: `leaf`")
-assert (
-    $r_det.summary
-    | str contains "- **Error**: error: unable to download 'https://cache.nixos.org/foo.narinfo': Timeout"
-)
-assert ($r_det.summary | str contains "- **Failure chain**: `leaf` → `top`")
-assert (not ($r_det.summary | str contains "- **Errors**:"))
-
-# 4h. Mixed multi-check failure (non-hook unit-tests + pre-commit hooks in separate blocks)
-let mixed = "❌ checks.x86_64-linux.unit-tests
-error: Cannot build '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-unit-tests.drv'.
-       Reason: builder failed with exit code 1.
-       Last 2 log lines:
-       > test_matrix ... FAILED
-       > AssertionError: expected status 200, got 500
-       For full logs, run:
-❌ checks.x86_64-linux.pre-commit
-error: Cannot build '/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-pre-commit-run.drv'.
-       Reason: builder failed with exit code 1.
-       Last 6 log lines:
-       > - hook id: rumdl
-       > - exit code: 1
-       >   docs/README.md:12:1: [MD013] Line too long
-       > - hook id: nufmt
-       > - files were modified by this hook
-       For full logs, run:
-"
-
-let r_mixed = (run-summary-case "CIX Check" $mixed 1)
+let r_mixed = (parse-nix-json-events $mixed_events "CIX Check" --exit-code 1)
 assert equal $r_mixed.annotations [
     "::error title=CIX Check::Failed targets: checks.x86_64-linux.unit-tests, checks.x86_64-linux.pre-commit"
     "::error title=CIX Check::unit-tests: AssertionError: expected status 200, got 500"
+    "::error title=CIX Check::flake-checker: The nixpkgs-stable input is 34 days old"
     "::error title=CIX Check::rumdl: docs/README.md:12:1: [MD013] Line too long"
     "::error title=CIX Check::nufmt: files were modified by this hook"
 ]
@@ -251,33 +159,103 @@ assert (
     | str contains "`rumdl`: docs/README.md:12:1: [MD013] Line too long"
 )
 
-# 4i. nix-fast-build prefixed logs + space-separated full-path Failed attributes + no duplicate summary
-let nfb_out = r#'"packages.x86_64-linux.other-fail"> error: Cannot build '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-other-tool.drv'.
-"packages.x86_64-linux.other-fail">        Reason: builder failed with exit code 1.
-"packages.x86_64-linux.other-fail">        Last 1 log lines:
-"packages.x86_64-linux.other-fail">        > ERROR: config validation failed
-"packages.x86_64-linux.top"> error: Cannot build '/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-leaf-lib.drv'.
-"packages.x86_64-linux.top">        Reason: builder failed with exit code 1.
-"packages.x86_64-linux.top">        Last 1 log lines:
-"packages.x86_64-linux.top">        > error[E0308]: mismatched types
-"packages.x86_64-linux.top"> error: Cannot build '/nix/store/cccccccccccccccccccccccccccccccc-top-app.drv'.
-"packages.x86_64-linux.top">        Reason: 1 dependency failed.
-ERROR:nix_fast_build:BUILD: 0 successes, 2 failures
-ERROR:nix_fast_build:Failed attributes: /abs/flake#."packages.x86_64-linux.other-fail" /abs/flake#."packages.x86_64-linux.top"
-INFO:nix_fast_build.report:CI summary written to /tmp/summary
-'#
-
-let r_nfb = (run-summary-case "CIX Build (x86_64-linux)" $nfb_out 1)
-assert equal $r_nfb.annotations [
-    "::error title=CIX Build (x86_64-linux)::Failed targets: packages.x86_64-linux.other-fail, packages.x86_64-linux.top"
-    "::error title=CIX Build (x86_64-linux)::other-tool: ERROR: config validation failed"
-    "::error title=CIX Build (x86_64-linux)::leaf-lib: error[E0308]: mismatched types"
+# 6c. Chained build failure with Determinate Nix `Reason: 1 dependency failed.`
+let chain_events = [
+    {
+        action: "msg"
+        level: 0
+        raw_msg: "Cannot build '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-leaf-lib.drv'.\nReason: builder failed with exit code 1.\nLast 3 log lines:\n> \u{1b}[1;31merror[E0308]\u{1b}[0m: mismatched types in src/lib.rs:42:9\n> ```rust\n> ```\nFor full logs, run:"
+        msg: "error: Cannot build ..."
+    }
+    {
+        action: "msg"
+        level: 0
+        raw_msg: "Cannot build '/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-top-app.drv'.\nReason: 1 dependency failed."
+        msg: "error: Cannot build ..."
+    }
 ]
-assert equal $r_nfb.summary ""
 
-# 5. resolve-target: expands local directories to absolute paths, leaves remote flake refs untouched
-assert ((resolve-target ".") | str starts-with "/")
-assert ((resolve-target "scripts") | str starts-with "/")
-assert equal (resolve-target "github:Malix-Labs/CIX") "github:Malix-Labs/CIX"
+let r_chain = (parse-nix-json-events $chain_events "CIX Check" --exit-code 1)
+assert equal $r_chain.annotations [
+    "::error title=CIX Check — leaf-lib::error[E0308]: mismatched types in src/lib.rs:42:9"
+]
+assert ($r_chain.summary | str contains "- **Failure chain**: `leaf-lib` → `top-app`")
+assert ($r_chain.summary | str contains "````text")
+
+# 6d. Silent failure falls back to Nix `Reason:`
+let silent_events = [
+    {action: "msg", level: 0, msg: "❌ checks.x86_64-linux.mystery"}
+    {
+        action: "msg"
+        level: 0
+        raw_msg: "Cannot build '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-mystery.drv'.\nReason: builder failed with exit code 42.\nLast 1 log lines:\n> something unexpected happened\nFor full logs, run:"
+        msg: "error: Cannot build ..."
+    }
+]
+
+let r_silent = (parse-nix-json-events $silent_events "CIX Check" --exit-code 1)
+assert equal $r_silent.annotations [
+    "::error title=CIX Check — checks.x86_64-linux.mystery::builder failed with exit code 42"
+]
+
+# 7. parse-junit-report: structured nix-fast-build JUnit XML reporting
+# 7a. Chained builds + multiple failing attrs (deduped leaf-lib across top-check and top)
+let junit_build = r#'<testsuites><testsuite name="/abs/flake#" tests="3" failures="3" skipped="0">
+  <testcase classname="Build" name="&quot;checks.x86_64-linux.top-check&quot;" time="0.2">
+    <failure message="build exited with 1" type="BuildFailure">error: Cannot build '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-leaf-lib.drv'.
+       Reason: builder failed with exit code 1.
+       Last 2 log lines:
+       &gt; error[E0308]: mismatched types in src/lib.rs:42:9
+       &gt; ```rust
+       For full logs, run:
+error: Cannot build '/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-top-check.drv'.
+       Reason: 1 dependency failed.</failure>
+  </testcase>
+  <testcase classname="Build" name="&quot;packages.x86_64-linux.other-fail&quot;" time="0.2">
+    <failure message="build exited with 1" type="BuildFailure">error: Cannot build '/nix/store/cccccccccccccccccccccccccccccccc-other-tool.drv'.
+       Reason: builder failed with exit code 1.
+       Last 1 log lines:
+       &gt; ERROR: config validation failed: expected int, got string
+       For full logs, run:</failure>
+  </testcase>
+  <testcase classname="Build" name="&quot;packages.x86_64-linux.top&quot;" time="0.3">
+    <failure message="build exited with 1" type="BuildFailure">error: Cannot build '/nix/store/dddddddddddddddddddddddddddddddd-leaf-lib.drv'.
+       Reason: builder failed with exit code 1.
+       Last 1 log lines:
+       &gt; error[E0308]: mismatched types in src/lib.rs:42:9
+       For full logs, run:
+error: Cannot build '/nix/store/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee-top-app.drv'.
+       Reason: 1 dependency failed.</failure>
+  </testcase>
+</testsuite></testsuites>'#
+
+let r_jb = (parse-junit-report $junit_build "CIX Build (x86_64-linux)" --exit-code 1)
+assert $r_jb.has_failures
+assert equal $r_jb.annotations [
+    "::error title=CIX Build (x86_64-linux)::Failed targets: checks.x86_64-linux.top-check, packages.x86_64-linux.other-fail, packages.x86_64-linux.top"
+    "::error title=CIX Build (x86_64-linux)::leaf-lib: error[E0308]: mismatched types in src/lib.rs:42:9"
+    "::error title=CIX Build (x86_64-linux)::other-tool: ERROR: config validation failed: expected int, got string"
+]
+
+# 7b. Eval failure in JUnit XML extracts inline file/line/col from `-source/` trace
+let junit_eval = r#'<testsuites><testsuite name="/abs/flake#" tests="2" failures="2" skipped="0">
+  <testcase classname="Eval" name="&quot;checks.x86_64-linux.broken-check&quot;" time="0.0">
+    <failure message="error: eval" type="BuildFailure">error:
+       … while calling 'level3'
+       error: attribute 'doesNotExist' missing
+       at /nix/store/hb8g2azlj33iwdw0yzm1fgk5gv35y9dw-source/cix-fixtures/eval-error/flake.nix:15:21:</failure>
+  </testcase>
+  <testcase classname="Eval" name="&quot;packages.x86_64-linux.broken&quot;" time="0.0">
+    <failure message="error: eval" type="BuildFailure">error:
+       error: attribute 'doesNotExist' missing
+       at /nix/store/hb8g2azlj33iwdw0yzm1fgk5gv35y9dw-source/cix-fixtures/eval-error/flake.nix:15:21:</failure>
+  </testcase>
+</testsuite></testsuites>'#
+
+let r_je = (parse-junit-report $junit_eval "CIX Build (x86_64-linux)" --exit-code 1)
+assert equal $r_je.annotations [
+    "::error title=CIX Build (x86_64-linux)::Failed targets: checks.x86_64-linux.broken-check, packages.x86_64-linux.broken"
+    "::error file=cix-fixtures/eval-error/flake.nix,line=15,col=21,title=CIX Build (x86_64-linux)::error: attribute 'doesNotExist' missing"
+]
 
 print "All CIX unit tests passed."

@@ -26,5 +26,4 @@ runs:
           read -ra extra <<< "$EXTRA_ARGS"
           ARGS+=(-- "${extra[@]}")
         fi
-        "${{ github.action_path }}/../../scripts/run-with-summary.sh" "CIX Check" \
-          nix run "${{ github.action_path }}/../../..#cix-run" -- "${ARGS[@]}"
+        nix run "${{ github.action_path }}/../../..#cix-run" -- "${ARGS[@]}"
