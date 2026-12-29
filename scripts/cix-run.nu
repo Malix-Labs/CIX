@@ -198,10 +198,9 @@ def main [
         let xml_text = if ($result_xml | path exists) { open --raw $result_xml } else { "" }
         rm --force $result_xml
         if ($xml_text | str trim | is-not-empty) {
-            let report = (
+            for ann in (
                 parse-junit-report $xml_text $title --repo-root $repo_root --exit-code $rc
-            )
-            for ann in $report.annotations {
+            ) {
                 print $ann
             }
         } else {

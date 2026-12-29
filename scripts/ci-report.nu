@@ -30,12 +30,8 @@ export def format-annotation [
     mut props = []
     if ($file | is-not-empty) {
         $props = ($props | append $"file=(escape-gh-prop $file)")
-        if $line > 0 {
-            $props = ($props | append $"line=($line)")
-        }
-        if $col > 0 {
-            $props = ($props | append $"col=($col)")
-        }
+        if $line > 0 { $props = ($props | append $"line=($line)") }
+        if $col > 0 { $props = ($props | append $"col=($col)") }
     }
     $props = ($props | append $"title=(escape-gh-prop $title)")
     $"::error ($props | str join ',')::(escape-gh-msg $msg)"
@@ -71,14 +67,9 @@ export def normalize-repo-path [raw: string, root: string = ""] {
 }
 
 def short-drv-name [drv_path: string] {
-    (
-        $drv_path
-        | str replace --regex '^/nix/store/[^-]+-' ''
-        | str replace --regex '\.drv$' ''
-    )
+    $drv_path | str replace --regex '^/nix/store/[^-]+-' '' | str replace --regex '\.drv$' ''
 }
 
-# Extract Nix `Last N log lines:` (`> ...`) lines from a failure message when present.
 def extract-quoted-log-lines [text: string] {
     mut in_log = false
     mut out = []
@@ -99,30 +90,39 @@ def extract-quoted-log-lines [text: string] {
     $out
 }
 
-# Extract generic pre-commit/prek hook failures, first diagnostic line, and Nix `Reason:`
-# from an already-isolated derivation failure log.
+def pick-hook-detail [diag: string, meta: string, first: string] {
+    if ($diag | is-not-empty) {
+        $diag
+    } else if ($meta | is-not-empty) {
+        $meta
+    } else {
+        $first
+    }
+}
+
+# Extract failed pre-commit/prek hooks, first diagnostic line, and Nix `Reason:` from a build log.
 export def extract-log-details [log_text: string] {
     let clean_text = $log_text | ansi strip
-    let quoted = (extract-quoted-log-lines $clean_text)
+    let quoted = extract-quoted-log-lines $clean_text
     let log_lines = if ($quoted | is-not-empty) {
         $quoted
     } else {
         $clean_text | lines | each { str trim --right --char "\r" }
     }
 
-    let reason_matches = (
+    let reason = (
         $clean_text
         | lines
         | each {|l| $l | parse --regex '^\s*Reason:\s+(?P<r>.+?)\.?\s*$' }
         | flatten
         | where {|row| not ($row.r =~ 'dependenc(y|ies) failed') }
+        | get -o 0.r
+        | default ""
     )
-    let reason = if ($reason_matches | is-not-empty) { $reason_matches.0.r } else { "" }
 
     let diag_re = '(error:|ERROR:|Error:|error\[|FAIL:|FAILED|AssertionError|panic:|\[[EW][0-9]+|:[0-9]+(:[0-9]+)?:)'
     let wrapper_re = "(Cannot build '/nix/store/|builder for '/nix/store/.* failed|dependencies of derivation .* failed)"
 
-    # Parse generic `- hook id: <name>` blocks when present.
     mut hooks = []
     mut cur_hook = ""
     mut h_diag = ""
@@ -133,8 +133,10 @@ export def extract-log-details [log_text: string] {
         let hook_match = $line | parse --regex '^\s*-\s*hook id:\s*(?P<id>[A-Za-z0-9._-]+)'
         if ($hook_match | is-not-empty) {
             if ($cur_hook | is-not-empty) {
-                let d = if ($h_diag | is-not-empty) { $h_diag } else if ($h_meta | is-not-empty) { $h_meta } else { $h_first }
-                $hooks = ($hooks | append {id: $cur_hook, detail: $d})
+                $hooks = (
+                    $hooks
+                    | append {id: $cur_hook, detail: (pick-hook-detail $h_diag $h_meta $h_first)}
+                )
             }
             $cur_hook = $hook_match.0.id
             $h_diag = ""
@@ -142,12 +144,12 @@ export def extract-log-details [log_text: string] {
             $h_first = ""
             continue
         }
-        if ($cur_hook | is-empty) {
-            continue
-        }
+        if ($cur_hook | is-empty) { continue }
         if ($line =~ '^[A-Za-z0-9._-]+\.\.\.') or ($line =~ '^(Running phase:|For full logs, run:|warning:|error:)') {
-            let d = if ($h_diag | is-not-empty) { $h_diag } else if ($h_meta | is-not-empty) { $h_meta } else { $h_first }
-            $hooks = ($hooks | append {id: $cur_hook, detail: $d})
+            $hooks = (
+                $hooks
+                | append {id: $cur_hook, detail: (pick-hook-detail $h_diag $h_meta $h_first)}
+            )
             $cur_hook = ""
             $h_diag = ""
             $h_meta = ""
@@ -155,9 +157,7 @@ export def extract-log-details [log_text: string] {
             continue
         }
         let t = $line | str trim
-        if ($t | is-empty) or ($t =~ '^-\s*(exit code|duration):') or ($t =~ '^>>+\s') {
-            continue
-        }
+        if ($t | is-empty) or ($t =~ '^-\s*(exit code|duration):') or ($t =~ '^>>+\s') { continue }
         if $t =~ '^-\s*files were modified by this hook' {
             $h_meta = "files were modified by this hook"
             continue
@@ -167,22 +167,22 @@ export def extract-log-details [log_text: string] {
             if ($h_diag | is-empty) { $h_diag = $callout }
             if ($h_first | is-empty) { $h_first = $callout }
         } else {
-            if ($h_diag | is-empty) and ($t =~ $diag_re) {
-                $h_diag = $t
-            }
+            if ($h_diag | is-empty) and ($t =~ $diag_re) { $h_diag = $t }
             if ($h_first | is-empty) { $h_first = $t }
         }
     }
     if ($cur_hook | is-not-empty) {
-        let d = if ($h_diag | is-not-empty) { $h_diag } else if ($h_meta | is-not-empty) { $h_meta } else { $h_first }
-        $hooks = ($hooks | append {id: $cur_hook, detail: $d})
+        $hooks = (
+            $hooks
+            | append {id: $cur_hook, detail: (pick-hook-detail $h_diag $h_meta $h_first)}
+        )
     }
     let uniq_hooks = $hooks | uniq-by id
 
     let diag = if ($uniq_hooks | is-not-empty) {
         ""
     } else {
-        let found = (
+        (
             $log_lines
             | each { str trim }
             | where {|t|
@@ -192,8 +192,9 @@ export def extract-log-details [log_text: string] {
                     or ($t =~ '\[[EW][0-9]+\]')
                 )
             }
+            | get -o 0
+            | default ""
         )
-        if ($found | is-not-empty) { $found.0 } else { "" }
     }
 
     {
@@ -204,24 +205,92 @@ export def extract-log-details [log_text: string] {
     }
 }
 
+def build-annotations [
+    title: string
+    targets: list<string>
+    leaf_drvs: list<string>
+    eval_errors: list<record>
+    block_diags: list<record>
+    hooks: list<record>
+    fallback_reason: string
+    exit_code: int
+    multi: bool
+] {
+    let target_count = $targets | length
+    let ann_title = if $target_count == 1 {
+        $"($title) — ($targets.0)"
+    } else if $target_count == 0 and ($leaf_drvs | length) == 1 {
+        $"($title) — ($leaf_drvs.0)"
+    } else {
+        $title
+    }
+
+    mut out = []
+    let max_ann = 5
+
+    if $target_count > 1 {
+        $out = (
+            $out
+            | append (
+                format-annotation $ann_title $"Failed targets: ($targets | str join ', ')"
+            )
+        )
+    }
+    for err in $eval_errors {
+        if ($out | length) >= $max_ann { break }
+        $out = (
+            $out
+            | append (
+                format-annotation $ann_title $err.msg --file $err.file --line $err.line --col $err.col
+            )
+        )
+    }
+    for d in $block_diags {
+        if ($out | length) >= $max_ann { break }
+        let m = if $multi and ($d.drv | is-not-empty) { $"($d.drv): ($d.msg)" } else { $d.msg }
+        $out = ($out | append (format-annotation $ann_title $m))
+    }
+    for h in $hooks {
+        if ($out | length) >= $max_ann { break }
+        let m = if ($h.detail | is-not-empty) { $"($h.id): ($h.detail)" } else { $"Failed hook: ($h.id)" }
+        $out = ($out | append (format-annotation $ann_title $m))
+    }
+    if ($out | is-empty) or ($target_count > 1 and ($out | length) == 1) {
+        let fb = if ($fallback_reason | is-not-empty) {
+            $fallback_reason
+        } else if ($out | is-empty) {
+            $"Command exited with code ($exit_code)"
+        } else {
+            ""
+        }
+        if ($fb | is-not-empty) {
+            $out = ($out | append (format-annotation $ann_title $fb))
+        }
+    }
+    $out
+}
+
+def format-bullet-section [singular: string, plural: string, items: list<string>] {
+    if ($items | is-empty) {
+        []
+    } else if ($items | length) == 1 {
+        [$"- **($singular)**: ($items.0)"]
+    } else {
+        [
+            $"- **($plural)**:"
+            ...($items | each {|x| $"  - ($x)" })
+        ]
+    }
+}
+
 def format-chain [leaves: list<string>, deps: list<string>] {
     let items = $leaves | append $deps | uniq
     let n = $items | length
     if $n <= 6 {
         $items | each {|x| $"`($x)`" } | str join " → "
     } else {
-        let head = (
-            $items
-            | first 3
-            | each {|x| $"`($x)`" }
-            | str join " → "
-        )
-        let tail = (
-            $items
-            | last 2
-            | each {|x| $"`($x)`" }
-            | str join " → "
-        )
+        let head = $items | first 3 | each {|x| $"`($x)`" } | str join " → "
+        let tail = $items | last 2 | each {|x| $"`($x)`" } | str join " → "
         $"($head) → … \(+($n - 5) more\) → ($tail)"
     }
 }
@@ -241,56 +310,36 @@ export def parse-nix-json-events [
     mut hooks = []
     mut detail_blocks = []
     mut fallback_reason = ""
-    mut pending_target = ""
 
     for ev in $events {
-        if ($ev.action? | default "") != "msg" or ($ev.level? | default 99) != 0 {
-            continue
-        }
-        let msg_clean = (
-            $ev.msg?
-            | default ""
-            | ansi strip
-            | str trim
-        )
-        if ($msg_clean | is-empty) {
-            continue
-        }
+        if ($ev.action? | default "") != "msg" or ($ev.level? | default 99) != 0 { continue }
+        let msg_clean = $ev.msg? | default "" | ansi strip | str trim
+        if ($msg_clean | is-empty) { continue }
 
         if $msg_clean =~ '^❌\s+' {
             let t = $msg_clean | str replace --regex '^❌\s+' '' | str trim
-            if not ($t =~ '^/nix/store/.*\.drv(\^.*)?$') and ($t | is-not-empty) {
-                $pending_target = $t
-                if not ($t in $targets) {
-                    $targets = ($targets | append $t)
-                }
+            if not ($t =~ '^/nix/store/.*\.drv(\^.*)?$') and ($t | is-not-empty) and not ($t in $targets) {
+                $targets = ($targets | append $t)
             }
             continue
         }
 
-        let raw = (
-            $ev.raw_msg?
-            | default $msg_clean
-            | ansi strip
-            | str trim
-        )
+        let raw = $ev.raw_msg? | default $msg_clean | ansi strip | str trim
         let drv_match = $raw | parse --regex "Cannot build '(?P<drv>/nix/store/[^']+\\.drv)'"
         if ($drv_match | is-not-empty) {
-            let drv = (short-drv-name $drv_match.0.drv)
+            let drv = short-drv-name $drv_match.0.drv
             if $raw =~ 'dependenc(y|ies) failed' {
                 if not ($drv in $dep_drvs) { $dep_drvs = ($dep_drvs | append $drv) }
             } else {
                 if not ($drv in $leaf_drvs) { $leaf_drvs = ($leaf_drvs | append $drv) }
-                let details = (extract-log-details $raw)
+                let details = extract-log-details $raw
                 if ($fallback_reason | is-empty) and ($details.reason | is-not-empty) {
                     $fallback_reason = $details.reason
                 }
                 if ($details.hooks | is-not-empty) {
                     $hooks = ($hooks | append $details.hooks | uniq-by id)
-                } else if ($details.diag | is-not-empty) {
-                    if not ($details.diag in ($block_diags | get msg)) {
-                        $block_diags = ($block_diags | append {drv: $drv, msg: $details.diag})
-                    }
+                } else if ($details.diag | is-not-empty) and not ($details.diag in ($block_diags | get msg)) {
+                    $block_diags = ($block_diags | append {drv: $drv, msg: $details.diag})
                 }
                 if ($details.log_lines | is-not-empty) {
                     $detail_blocks = (
@@ -299,172 +348,80 @@ export def parse-nix-json-events [
                     )
                 }
             }
-            $pending_target = ""
             continue
         }
 
-        # Nix evaluation / CLI error: `raw_msg` already isolates the root error, and
-        # `file`/`line`/`column` come directly from Nix's JSON.
-        let err_line = (
-            $raw
-            | lines
-            | where { str trim | is-not-empty }
-            | first
-            | default ""
-            | str trim
-        )
+        let err_line = $raw | lines | where { str trim | is-not-empty } | get -o 0 | default "" | str trim
         if ($err_line | is-not-empty) {
-            let formatted_err = if $err_line =~ '^(error:|ERROR:)' {
-                $err_line
-            } else {
-                $"error: ($err_line)"
-            }
-            let file = normalize-repo-path ($ev.file? | default "") $repo_root
-            let line = if $ev.line? != null {
-                $ev.line | into int
-            } else {
-                0
-            }
-            let col = if $ev.column? != null {
-                $ev.column | into int
-            } else {
-                0
-            }
+            let formatted_err = if $err_line =~ '^(error:|ERROR:)' { $err_line } else { $"error: ($err_line)" }
             if not ($formatted_err in ($eval_errors | get msg)) {
                 $eval_errors = ($eval_errors | append {
                     msg: $formatted_err
-                    file: $file
-                    line: $line
-                    col: $col
+                    file: (normalize-repo-path ($ev.file? | default "") $repo_root)
+                    line: (if $ev.line? != null { $ev.line | into int } else { 0 })
+                    col: (if $ev.column? != null { $ev.column | into int } else { 0 })
                     trace: $msg_clean
                 })
             }
         }
-        $pending_target = ""
     }
 
-    let target_count = $targets | length
-    let leaf_count = $leaf_drvs | length
-    let multi = ($target_count > 1) or (($detail_blocks | length) > 1)
-
-    let ann_title = if $target_count == 1 {
-        $"($title) — ($targets.0)"
-    } else if $target_count == 0 and $leaf_count == 1 {
-        $"($title) — ($leaf_drvs.0)"
-    } else {
+    let multi = (($targets | length) > 1) or (($detail_blocks | length) > 1)
+    let annotations = (build-annotations
         $title
-    }
+        $targets
+        $leaf_drvs
+        $eval_errors
+        $block_diags
+        $hooks
+        $fallback_reason
+        $exit_code
+        $multi
+    )
 
-    mut annotations = []
-    let max_ann = 5
-
-    if $target_count > 1 {
-        $annotations = (
-            $annotations
-            | append (
-                format-annotation $ann_title $"Failed targets: ($targets | str join ', ')"
-            )
+    let target_bullets = if ($targets | is-not-empty) {
+        (format-bullet-section
+            "Failed target"
+            "Failed targets"
+            ($targets | each {|t| $"`($t)`" })
+        )
+    } else {
+        (format-bullet-section
+            "Failed derivation"
+            "Failed derivations"
+            ($leaf_drvs | each {|d| $"`($d)`" })
         )
     }
-    for err in $eval_errors {
-        if ($annotations | length) >= $max_ann { break }
-        $annotations = (
-            $annotations
-            | append (
-                format-annotation $ann_title $err.msg --file $err.file --line $err.line --col $err.col
-            )
-        )
-    }
-    for diag in $block_diags {
-        if ($annotations | length) >= $max_ann { break }
-        let m = if $multi and ($diag.drv | is-not-empty) { $"($diag.drv): ($diag.msg)" } else { $diag.msg }
-        $annotations = ($annotations | append (format-annotation $ann_title $m))
-    }
-    for h in $hooks {
-        if ($annotations | length) >= $max_ann { break }
-        let m = if ($h.detail | is-not-empty) { $"($h.id): ($h.detail)" } else { $"Failed hook: ($h.id)" }
-        $annotations = ($annotations | append (format-annotation $ann_title $m))
-    }
-    if ($annotations | is-empty) or ($target_count > 1 and ($annotations | length) == 1) {
-        let fb = if ($fallback_reason | is-not-empty) {
-            $fallback_reason
-        } else if ($annotations | is-empty) {
-            $"Command exited with code ($exit_code)"
-        } else {
-            ""
-        }
-        if ($fb | is-not-empty) {
-            $annotations = ($annotations | append (format-annotation $ann_title $fb))
-        }
-    }
-
-    # Build compact standard Markdown summary (collapsed `<details>` for log/trace lines).
-    mut md = [$"### ($title) failed \(exit ($exit_code)\)" ""]
-    mut has_bullets = false
-
-    if $target_count == 1 {
-        $md = ($md | append $"- **Failed target**: `($targets.0)`")
-        $has_bullets = true
-    } else if $target_count > 1 {
-        $md = ($md | append "- **Failed targets**:")
-        for t in $targets { $md = ($md | append $"  - `($t)`") }
-        $has_bullets = true
-    } else if $leaf_count == 1 {
-        $md = ($md | append $"- **Failed derivation**: `($leaf_drvs.0)`")
-        $has_bullets = true
-    } else if $leaf_count > 1 {
-        $md = ($md | append "- **Failed derivations**:")
-        for d in $leaf_drvs { $md = ($md | append $"  - `($d)`") }
-        $has_bullets = true
-    }
-
-    if ($hooks | length) == 1 {
-        let h = $hooks.0
-        let suffix = if ($h.detail | is-not-empty) { $": ($h.detail)" } else { "" }
-        $md = ($md | append $"- **Failed hook**: `($h.id)`($suffix)")
-        $has_bullets = true
-    } else if ($hooks | length) > 1 {
-        $md = ($md | append "- **Failed hooks**:")
-        for h in $hooks {
-            let suffix = if ($h.detail | is-not-empty) { $": ($h.detail)" } else { "" }
-            $md = ($md | append $"  - `($h.id)`($suffix)")
-        }
-        $has_bullets = true
-    }
-
-    let all_errs = (
+    let hook_bullets = format-bullet-section "Failed hook" "Failed hooks" (
+        $hooks | each {|h| if ($h.detail | is-not-empty) { $"`($h.id)`: ($h.detail)" } else { $"`($h.id)`" } }
+    )
+    let err_bullets = format-bullet-section "Error" "Errors" (
         ($eval_errors | get msg)
         | append ($block_diags | each {|d| if $multi { $"`($d.drv)`: ($d.msg)" } else { $d.msg } })
     )
-    if ($all_errs | length) == 1 {
-        $md = ($md | append $"- **Error**: ($all_errs.0)")
-        $has_bullets = true
-    } else if ($all_errs | length) > 1 {
-        $md = ($md | append "- **Errors**:")
-        for e in $all_errs { $md = ($md | append $"  - ($e)") }
-        $has_bullets = true
+    let chain_bullets = if ($dep_drvs | is-not-empty) {
+        [$"- **Failure chain**: (format-chain $leaf_drvs $dep_drvs)"]
+    } else {
+        []
     }
 
-    if ($dep_drvs | is-not-empty) {
-        $md = ($md | append $"- **Failure chain**: (format-chain $leaf_drvs $dep_drvs)")
-        $has_bullets = true
-    }
-
-    if not $has_bullets {
-        let fb = if ($fallback_reason | is-not-empty) { $fallback_reason } else { $"Command exited with code ($exit_code)" }
-        $md = ($md | append $"- **Summary**: ($fb)")
-    }
+    let bullets = $target_bullets | append $hook_bullets | append $err_bullets | append $chain_bullets
+    mut md = [
+        $"### ($title) failed \(exit ($exit_code)\)"
+        ""
+        ...(if ($bullets | is-not-empty) {
+            $bullets
+        } else {
+            let fb = if ($fallback_reason | is-not-empty) { $fallback_reason } else { $"Command exited with code ($exit_code)" }
+            [$"- **Summary**: ($fb)"]
+        })
+    ]
 
     let detail_lines = if ($detail_blocks | is-not-empty) {
         if ($detail_blocks | length) == 1 {
             $detail_blocks.0.lines | last 100
         } else {
-            (
-                $detail_blocks
-                | each {|b| [$"=== ($b.name) ===" ...$b.lines ""] }
-                | flatten
-                | last 100
-            )
+            $detail_blocks | each {|b| [$"=== ($b.name) ===" ...$b.lines ""] } | flatten | last 100
         }
     } else if ($eval_errors | is-not-empty) {
         $eval_errors | each { get trace } | str join "\n\n" | lines | last 60
@@ -473,18 +430,17 @@ export def parse-nix-json-events [
     }
 
     if ($detail_lines | is-not-empty) {
-        $md = (
-            $md
-            | append ""
-            | append "<details>"
-            | append $"<summary>Failure output \(($detail_lines | length) lines\)</summary>"
-            | append ""
-            | append "````text"
-            | append $detail_lines
-            | append "````"
-            | append ""
-            | append "</details>"
-        )
+        $md = ($md | append [
+            ""
+            "<details>"
+            $"<summary>Failure output \(($detail_lines | length) lines\)</summary>"
+            ""
+            "````text"
+            ...$detail_lines
+            "````"
+            ""
+            "</details>"
+        ])
     }
 
     {
@@ -493,33 +449,28 @@ export def parse-nix-json-events [
     }
 }
 
-# Extract root `error:` line and repo-relative file/line/col from a nix-eval-jobs trace string.
 def parse-eval-trace [body: string, repo_root: string] {
     let ls = $body | ansi strip | lines
-    let err_lines = (
-        $ls
-        | each { str trim }
-        | where {|l| $l =~ '^(error:|ERROR:)\s*\S' }
-    )
+    let err_lines = $ls | each { str trim } | where {|l| $l =~ '^(error:|ERROR:)\s*\S' }
     let msg = if ($err_lines | is-not-empty) {
         $err_lines | last
     } else {
-        $ls | each { str trim } | where { is-not-empty } | first | default "Evaluation failed"
+        $ls | each { str trim } | where { is-not-empty } | get -o 0 | default "Evaluation failed"
     }
 
-    let loc_matches = (
+    let loc = (
         $ls
         | each {|l| $l | parse --regex '^\s*at\s+(?P<path>[^:]+):(?P<line>[0-9]+):(?P<col>[0-9]+):' }
         | flatten
-        | where {|loc| (normalize-repo-path $loc.path $repo_root | is-not-empty) }
+        | where {|m| normalize-repo-path $m.path $repo_root | is-not-empty }
+        | last
     )
-    if ($loc_matches | is-not-empty) {
-        let last_loc = $loc_matches | last
+    if $loc != null {
         {
             msg: $msg
-            file: (normalize-repo-path $last_loc.path $repo_root)
-            line: ($last_loc.line | into int)
-            col: ($last_loc.col | into int)
+            file: (normalize-repo-path $loc.path $repo_root)
+            line: ($loc.line | into int)
+            col: ($loc.col | into int)
         }
     } else {
         {
@@ -540,9 +491,10 @@ export def parse-junit-report [
     --exit-code: int = 1
 ] {
     let doc = $xml_text | from xml
-    let suites = $doc.content? | default [] | where {|n| $n.tag? == "testsuite" }
     let testcases = (
-        $suites
+        $doc.content?
+        | default []
+        | where {|n| $n.tag? == "testsuite" }
         | each {|s| $s.content? | default [] | where {|n| $n.tag? == "testcase" } }
         | flatten
     )
@@ -555,115 +507,50 @@ export def parse-junit-report [
 
     for tc in $testcases {
         let failures = $tc.content? | default [] | where {|n| $n.tag? == "failure" }
-        if ($failures | is-empty) {
-            continue
-        }
+        if ($failures | is-empty) { continue }
         let f = $failures.0
         let attr = $tc.attributes.name? | default "" | str trim --char '"'
         let kind = $tc.attributes.classname? | default "Build"
-        let fail_msg = (
-            $f.attributes.message?
-            | default ""
-            | ansi strip
-            | str trim
-        )
-        let body = (
-            $f.content?
-            | default []
-            | each {|c| $c.content? | default "" }
-            | str join ""
-            | ansi strip
-        )
+        let fail_msg = $f.attributes.message? | default "" | ansi strip | str trim
+        let body = $f.content? | default [] | each {|c| $c.content? | default "" } | str join "" | ansi strip
 
         if ($attr | is-not-empty) and not ($attr in $attrs) {
             $attrs = ($attrs | append $attr)
         }
 
         if $kind == "Eval" {
-            let parsed = (
-                parse-eval-trace (if ($body | is-not-empty) { $body } else { $fail_msg }) $repo_root
-            )
+            let parsed = parse-eval-trace (if ($body | is-not-empty) { $body } else { $fail_msg }) $repo_root
             if not ($parsed.msg in ($eval_errors | get msg)) {
                 $eval_errors = ($eval_errors | append $parsed)
             }
         } else {
-            # Find the leaf failing derivation in this build failure body when present.
             let leaf_match = (
                 $body
                 | parse --regex "Cannot build '(?P<drv>/nix/store/[^']+\\.drv)'\\.\\s*\\n\\s*Reason:\\s+(?P<reason>[^\\n]+)"
                 | where {|m| not ($m.reason =~ 'dependenc(y|ies) failed') }
             )
-            let drv = if ($leaf_match | is-not-empty) {
-                short-drv-name $leaf_match.0.drv
-            } else {
-                $attr
-            }
-            let details = (extract-log-details $body)
+            let drv = if ($leaf_match | is-not-empty) { short-drv-name $leaf_match.0.drv } else { $attr }
+            let details = extract-log-details $body
             if ($fallback_reason | is-empty) {
                 $fallback_reason = if ($details.reason | is-not-empty) { $details.reason } else { $fail_msg }
             }
             if ($details.hooks | is-not-empty) {
                 $hooks = ($hooks | append $details.hooks | uniq-by id)
-            } else if ($details.diag | is-not-empty) {
-                if not ($details.diag in ($build_diags | get msg)) {
-                    $build_diags = ($build_diags | append {drv: $drv, msg: $details.diag})
-                }
+            } else if ($details.diag | is-not-empty) and not ($details.diag in ($build_diags | get msg)) {
+                $build_diags = ($build_diags | append {drv: $drv, msg: $details.diag})
             }
         }
     }
 
-    let attr_count = $attrs | length
-    let ann_title = if $attr_count == 1 {
-        $"($title) — ($attrs.0)"
-    } else {
+    (build-annotations
         $title
-    }
-
-    mut annotations = []
-    let max_ann = 5
-
-    if $attr_count > 1 {
-        $annotations = (
-            $annotations
-            | append (
-                format-annotation $ann_title $"Failed targets: ($attrs | str join ', ')"
-            )
-        )
-    }
-    for err in $eval_errors {
-        if ($annotations | length) >= $max_ann { break }
-        $annotations = (
-            $annotations
-            | append (
-                format-annotation $ann_title $err.msg --file $err.file --line $err.line --col $err.col
-            )
-        )
-    }
-    for d in $build_diags {
-        if ($annotations | length) >= $max_ann { break }
-        let m = if $attr_count > 1 and ($d.drv | is-not-empty) { $"($d.drv): ($d.msg)" } else { $d.msg }
-        $annotations = ($annotations | append (format-annotation $ann_title $m))
-    }
-    for h in $hooks {
-        if ($annotations | length) >= $max_ann { break }
-        let m = if ($h.detail | is-not-empty) { $"($h.id): ($h.detail)" } else { $"Failed hook: ($h.id)" }
-        $annotations = ($annotations | append (format-annotation $ann_title $m))
-    }
-    if ($annotations | is-empty) or ($attr_count > 1 and ($annotations | length) == 1) {
-        let fb = if ($fallback_reason | is-not-empty) {
-            $fallback_reason
-        } else if ($annotations | is-empty) {
-            $"Command exited with code ($exit_code)"
-        } else {
-            ""
-        }
-        if ($fb | is-not-empty) {
-            $annotations = ($annotations | append (format-annotation $ann_title $fb))
-        }
-    }
-
-    {
-        annotations: $annotations
-        has_failures: ($attr_count > 0)
-    }
+        $attrs
+        []
+        $eval_errors
+        $build_diags
+        $hooks
+        $fallback_reason
+        $exit_code
+        (($attrs | length) > 1)
+    )
 }

@@ -230,8 +230,7 @@ error: Cannot build '/nix/store/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee-top-app.drv'.
 </testsuite></testsuites>'#
 
 let r_jb = (parse-junit-report $junit_build "CIX Build (x86_64-linux)" --exit-code 1)
-assert $r_jb.has_failures
-assert equal $r_jb.annotations [
+assert equal $r_jb [
     "::error title=CIX Build (x86_64-linux)::Failed targets: checks.x86_64-linux.top-check, packages.x86_64-linux.other-fail, packages.x86_64-linux.top"
     "::error title=CIX Build (x86_64-linux)::leaf-lib: error[E0308]: mismatched types in src/lib.rs:42:9"
     "::error title=CIX Build (x86_64-linux)::other-tool: ERROR: config validation failed: expected int, got string"
@@ -253,7 +252,7 @@ let junit_eval = r#'<testsuites><testsuite name="/abs/flake#" tests="2" failures
 </testsuite></testsuites>'#
 
 let r_je = (parse-junit-report $junit_eval "CIX Build (x86_64-linux)" --exit-code 1)
-assert equal $r_je.annotations [
+assert equal $r_je [
     "::error title=CIX Build (x86_64-linux)::Failed targets: checks.x86_64-linux.broken-check, packages.x86_64-linux.broken"
     "::error file=cix-fixtures/eval-error/flake.nix,line=15,col=21,title=CIX Build (x86_64-linux)::error: attribute 'doesNotExist' missing"
 ]
