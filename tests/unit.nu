@@ -1,5 +1,5 @@
 use std/assert
-use ../scripts/cix-run.nu resolve-impure-env
+use ../scripts/cix-run.nu [resolve-impure-env resolve-target]
 use ../scripts/cix-plan.nu [filter-systems build-matrix]
 
 # 1. resolve-impure-env: NAME, NAME:SOURCE, NAME=VALUE, tabs, multiline, unset env
@@ -190,5 +190,34 @@ let r_gen = (run-summary-case "CIX Build (host)" "something broke\n" 2)
 assert equal $r_gen.exit_code 2
 assert equal $r_gen.annotations ["::error title=CIX Build (host)::Command exited with code 2"]
 assert ($r_gen.summary | str contains "- **Summary**: Command exited with code 2")
+
+# 4g. Determinate Nix bare `error:` trace header, two-line `Reason: 1 dependency failed.`, `❌ /nix/store/...drv^out`, and nix-fast-build wrapper
+let det_trace = "error:
+       … while calling the 'derivationStrict' builtin
+       error: unable to download 'https://cache.nixos.org/foo.narinfo': Timeout
+error: Cannot build '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-leaf.drv'.
+       Reason: builder failed with exit code 1.
+error: Cannot build '/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-top.drv'.
+       Reason: 1 dependency failed.
+❌ /nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-top.drv^out
+ERROR:nix_fast_build:nix-eval-jobs exited with 1
+"
+
+let r_det = (run-summary-case "CIX Build (x86_64-linux)" $det_trace 1)
+assert equal $r_det.annotations [
+    "::error title=CIX Build (x86_64-linux) — leaf::error: unable to download 'https://cache.nixos.org/foo.narinfo': Timeout"
+]
+assert ($r_det.summary | str contains "- **Failed derivation**: `leaf`")
+assert (
+    $r_det.summary
+    | str contains "- **Error**: error: unable to download 'https://cache.nixos.org/foo.narinfo': Timeout"
+)
+assert ($r_det.summary | str contains "- **Failure chain**: `leaf` → `top`")
+assert (not ($r_det.summary | str contains "- **Errors**:"))
+
+# 5. resolve-target: expands local directories to absolute paths, leaves remote flake refs untouched
+assert ((resolve-target ".") | str starts-with "/")
+assert ((resolve-target "scripts") | str starts-with "/")
+assert equal (resolve-target "github:Malix-Labs/CIX") "github:Malix-Labs/CIX"
 
 print "All CIX unit tests passed."

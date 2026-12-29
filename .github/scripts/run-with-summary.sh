@@ -70,6 +70,8 @@ END {
 ' "$clean" >"$drv_logs"
 
 # Extract failing targets: nix flake check (`❌ <attr>`) and nix-fast-build (`Failed attributes: ...`).
+# Ignore raw store `.drv` paths printed by `nix run` / `nix build` (`❌ /nix/store/...-name.drv^out`),
+# which are already tracked via derivation extraction below.
 targets=$(awk '
 function trim(s) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", s); return s }
 {
@@ -77,6 +79,7 @@ function trim(s) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", s); return s }
 		t = $0
 		sub(/^[[:space:]]*❌[[:space:]]+/, "", t)
 		t = trim(t)
+		if (t ~ /^\/nix\/store\/.*\.drv(\^.*)?$/) next
 		if (t != "" && !seen[t]++) print t
 	}
 	if (match($0, /Failed attributes:[[:space:]]+.+/)) {
@@ -92,39 +95,67 @@ function trim(s) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", s); return s }
 ' "$clean")
 
 # Extract failing derivations, separating leaf build failures from cascading dependents.
+# Handles both classic Nix (`dependencies of derivation ... failed`) and Determinate Nix
+# two-line blocks (`Cannot build '...drv'.` followed by `Reason: N dependency/dependencies failed.`).
 # Deduplicates by full store path so `Cannot build` lines are never repeated.
-leaf_drvs=$(awk '
-{
-	if ($0 ~ /dependencies of derivation/) next
-	if ($0 ~ /Cannot build '\''\/nix\/store\// || $0 ~ /builder for '\''\/nix\/store\/.* failed/) {
-		if (match($0, /\/nix\/store\/[^'\''" ]+\.drv/)) {
-			p = substr($0, RSTART, RLENGTH)
-			if (!seen[p]++) {
-				s = p
-				sub(/^\/nix\/store\/[^-]+-/, "", s)
-				sub(/\.drv$/, "", s)
-				print s
-			}
+drv_info=$(awk '
+function short_name(p,    s) {
+	s = p
+	sub(/^\/nix\/store\/[^-]+-/, "", s)
+	sub(/\.drv$/, "", s)
+	return s
+}
+function flush_pending() {
+	if (pending_path == "") return
+	if (pending_is_dep) {
+		if (!seen_dep[pending_path]++) {
+			dep_order[++dep_n] = short_name(pending_path)
+		}
+	} else {
+		if (!seen_leaf[pending_path]++) {
+			leaf_order[++leaf_n] = short_name(pending_path)
 		}
 	}
+	pending_path = ""
+	pending_is_dep = 0
+}
+{
+	if (pending_path != "" && $0 ~ /^[[:space:]]*Reason:[[:space:]]+/) {
+		if ($0 ~ /dependenc(y|ies) failed/) {
+			pending_is_dep = 1
+		}
+		flush_pending()
+		next
+	}
+	if ($0 ~ /dependencies of derivation/) {
+		flush_pending()
+		if (match($0, /\/nix\/store\/[^'\''" ]+\.drv/)) {
+			p = substr($0, RSTART, RLENGTH)
+			if (!seen_dep[p]++) dep_order[++dep_n] = short_name(p)
+		}
+		next
+	}
+	if ($0 ~ /Cannot build '\''\/nix\/store\// || $0 ~ /builder for '\''\/nix\/store\/.* failed/) {
+		flush_pending()
+		if (match($0, /\/nix\/store\/[^'\''" ]+\.drv/)) {
+			pending_path = substr($0, RSTART, RLENGTH)
+			pending_is_dep = 0
+		}
+		next
+	}
+	if (pending_path != "" && $0 !~ /^[[:space:]]/) {
+		flush_pending()
+	}
+}
+END {
+	flush_pending()
+	for (i = 1; i <= leaf_n; i++) print "LEAF\t" leaf_order[i]
+	for (i = 1; i <= dep_n; i++) print "DEP\t" dep_order[i]
 }
 ' "$clean")
 
-dep_drvs=$(awk '
-{
-	if ($0 ~ /dependencies of derivation/) {
-		if (match($0, /\/nix\/store\/[^'\''" ]+\.drv/)) {
-			p = substr($0, RSTART, RLENGTH)
-			if (!seen[p]++) {
-				s = p
-				sub(/^\/nix\/store\/[^-]+-/, "", s)
-				sub(/\.drv$/, "", s)
-				print s
-			}
-		}
-	}
-}
-' "$clean")
+leaf_drvs=$(printf '%s\n' "$drv_info" | awk -F '\t' '$1 == "LEAF" { print $2 }')
+dep_drvs=$(printf '%s\n' "$drv_info" | awk -F '\t' '$1 == "DEP" { print $2 }')
 
 build_reason=$(awk '
 {
@@ -132,6 +163,7 @@ build_reason=$(awk '
 		r = $0
 		sub(/^[[:space:]]*Reason:[[:space:]]+/, "", r)
 		sub(/\.[[:space:]]*$/, "", r)
+		if (r ~ /dependenc(y|ies) failed/) next
 		print r
 		exit
 	}
@@ -199,7 +231,8 @@ END {
 }
 ' "$hook_src")
 
-# Extract Nix root-cause errors outside `> ` derivation log blocks (excluding generic wrapper lines).
+# Extract Nix root-cause errors outside `> ` derivation log blocks.
+# Skips bare `error:` trace headers, generic Nix build wrappers, and nix-fast-build process-exit wrappers.
 nix_errors=$(awk '
 function trim(s) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", s); return s }
 {
@@ -208,8 +241,9 @@ function trim(s) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", s); return s }
 		if ($0 ~ /^[[:space:]]*>/) next
 		in_log = 0
 	}
-	if ($0 ~ /^[[:space:]]*(error:|ERROR:)/) {
+	if ($0 ~ /^[[:space:]]*(error:|ERROR:)[[:space:]]*[^[:space:]]/) {
 		if ($0 ~ /Cannot build '\''\/nix\/store\// || $0 ~ /builder for '\''\/nix\/store\/.* failed/ || $0 ~ /dependencies of derivation .* failed/) next
+		if ($0 ~ /^ERROR:nix_fast_build:.*exited with [0-9]+/) next
 		e = trim($0)
 		if (e != "" && !seen[e]++) print e
 	}
@@ -400,7 +434,16 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
 				{
 					[ -n "$leaf_drvs" ] && printf '%s\n' "$leaf_drvs"
 					printf '%s\n' "$dep_drvs"
-				} | awk '!seen[$0]++ { printf "%s`%s`", (n++ ? " → " : ""), $0 }'
+				} | awk '
+				!seen[$0]++ { items[++n] = $0 }
+				END {
+					if (n <= 6) {
+						for (i = 1; i <= n; i++) printf "%s`%s`", (i > 1 ? " → " : ""), items[i]
+					} else {
+						printf "`%s` → `%s` → `%s` → … (+%d more) → `%s` → `%s`", items[1], items[2], items[3], n - 5, items[n - 1], items[n]
+					}
+				}
+				'
 			)
 			echo "- **Failure chain**: ${chain}"
 			has_details=1

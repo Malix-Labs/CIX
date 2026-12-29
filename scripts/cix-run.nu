@@ -34,6 +34,14 @@ export def resolve-impure-env [impure_env: string] {
   )
 }
 
+export def resolve-target [target: string] {
+    if ($target | path exists) and (($target | path type) == "dir") {
+        $target | path expand
+    } else {
+        $target
+    }
+}
+
 def main [
     target: string = "."
     --system: string = ""
@@ -43,6 +51,7 @@ def main [
     --check
     ...rest: string
 ] {
+    let flake_ref = (resolve-target $target)
     let impure_pairs = (resolve-impure-env $impure_env)
 
     if ($impure_pairs | is-not-empty) {
@@ -51,7 +60,7 @@ def main [
     }
 
     if $check {
-        nix flake check --accept-flake-config $target ...$rest
+        nix flake check --accept-flake-config $flake_ref ...$rest
         return
     }
 
@@ -68,7 +77,7 @@ def main [
     let extra = if $dry_run { [--dry-run] } else { [] }
 
     (nix-fast-build
-    --flake $target
+    --flake $flake_ref
     --select $select_expr
     --impure
     --skip-cached
