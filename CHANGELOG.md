@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.1] - 2026-12-29
+
+### Bug Fixes
+
+- **ci:** handle nix-fast-build prefixed logs, per-block diagnostics, and skip duplicate summary (<https://github.com/Malix-Labs/CIX/commit/19fcb6342cf4ab977cc136abb84de5b80ac85a32>)
+
 ## [0.9.0] - 2026-12-29
 
 ### Bug Fixes
