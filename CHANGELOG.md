@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.9.0] - 2026-12-29
+
+### Bug Fixes
+
+- **ci:** resolve directory flake refs and tighten Nix error/chain parsing (<https://github.com/Malix-Labs/CIX/commit/f1ae3cb2c7807b037201b3928625b3ef2af1358b>)
+- **ci:** make failure annotations and summaries Nix-agnostic and deduplicated (<https://github.com/Malix-Labs/CIX/commit/9e59ccc741b153cf2b09e16c59b81fa500772098>)
+
+### Features
+
+- **ci:** add summarize input to nix-setup and disable on non-build jobs (<https://github.com/Malix-Labs/CIX/commit/ae246ea26f2f4983f5a49a29af191eb2e364951f>)
+
 ## [0.8.1] - 2026-12-26
 
 ### Bug Fixes
