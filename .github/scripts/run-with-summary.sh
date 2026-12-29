@@ -4,8 +4,13 @@ set -euo pipefail
 title="${1:?usage: run-with-summary.sh <title> <cmd> [args...]}"
 shift
 
-log=$(mktemp)
-trap 'rm -f "$log"' EXIT
+tmpdir=$(mktemp -d)
+trap 'rm -rf "$tmpdir"' EXIT
+
+log="${tmpdir}/raw.log"
+clean="${tmpdir}/clean.log"
+drv_logs="${tmpdir}/drv.log"
+detail_log="${tmpdir}/detail.log"
 
 set +e
 "$@" 2>&1 | tee "$log"
@@ -16,85 +21,317 @@ if [ "$rc" -eq 0 ]; then
 	exit 0
 fi
 
-# Strip ANSI escape codes for readable annotations and summaries.
-clean=$(mktemp)
-trap 'rm -f "$log" "$clean"' EXIT
-sed -r 's/\x1B\[[0-9;]*[mK]//g' "$log" >"$clean"
+# Strip ANSI escape sequences and trailing carriage returns (POSIX awk for Linux + macOS).
+awk '{ gsub(/\033\[[0-9;?]*[ -\057]*[@-~]/, ""); sub(/\r$/, ""); print }' "$log" >"$clean"
 
-# Helper: deduplicate lines while preserving first-seen (chronological) order.
-dedupe() {
-	awk '!seen[$0]++'
+# Helper: extract short derivation name from a /nix/store/<hash>-<name>.drv path.
+# Extract Nix `Last N log lines:` (`> ...`) blocks cleanly without `copying path` noise.
+awk '
+function drv_name(line,    s) {
+	if (match(line, /\/nix\/store\/[^'\''" ]+\.drv/)) {
+		s = substr(line, RSTART, RLENGTH)
+		sub(/^\/nix\/store\/[^-]+-/, "", s)
+		sub(/\.drv$/, "", s)
+		return s
+	}
+	return ""
+}
+{
+	if ($0 ~ /Cannot build '\''\/nix\/store\// || $0 ~ /builder for '\''\/nix\/store\/.* failed/) {
+		n = drv_name($0)
+		if (n != "") cur_drv = n
+	}
+	if ($0 ~ /^[[:space:]]*Last [0-9]+ log lines:[[:space:]]*$/) {
+		in_log = 1
+		block_count++
+		block_drv[block_count] = cur_drv
+		next
+	}
+	if (in_log) {
+		if ($0 ~ /^[[:space:]]*>/) {
+			line = $0
+			sub(/^[[:space:]]*>[[:space:]]?/, "", line)
+			block_lines[block_count] = (block_lines[block_count] == "" ? line : block_lines[block_count] "\n" line)
+			next
+		}
+		in_log = 0
+	}
+}
+END {
+	for (i = 1; i <= block_count; i++) {
+		if (block_lines[i] == "") continue
+		if (block_count > 1 && block_drv[i] != "") {
+			if (i > 1) print ""
+			print "=== " block_drv[i] " ==="
+		}
+		print block_lines[i]
+	}
+}
+' "$clean" >"$drv_logs"
+
+# Extract failing targets: nix flake check (`❌ <attr>`) and nix-fast-build (`Failed attributes: ...`).
+targets=$(awk '
+function trim(s) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", s); return s }
+{
+	if ($0 ~ /^[[:space:]]*❌[[:space:]]+/) {
+		t = $0
+		sub(/^[[:space:]]*❌[[:space:]]+/, "", t)
+		t = trim(t)
+		if (t != "" && !seen[t]++) print t
+	}
+	if (match($0, /Failed attributes:[[:space:]]+.+/)) {
+		rest = substr($0, RSTART, RLENGTH)
+		sub(/^Failed attributes:[[:space:]]+/, "", rest)
+		n = split(rest, parts, /,[[:space:]]*/)
+		for (i = 1; i <= n; i++) {
+			t = trim(parts[i])
+			if (t != "" && !seen[t]++) print t
+		}
+	}
+}
+' "$clean")
+
+# Extract failing derivations, separating leaf build failures from cascading dependents.
+# Deduplicates by full store path so `Cannot build` lines are never repeated.
+leaf_drvs=$(awk '
+{
+	if ($0 ~ /dependencies of derivation/) next
+	if ($0 ~ /Cannot build '\''\/nix\/store\// || $0 ~ /builder for '\''\/nix\/store\/.* failed/) {
+		if (match($0, /\/nix\/store\/[^'\''" ]+\.drv/)) {
+			p = substr($0, RSTART, RLENGTH)
+			if (!seen[p]++) {
+				s = p
+				sub(/^\/nix\/store\/[^-]+-/, "", s)
+				sub(/\.drv$/, "", s)
+				print s
+			}
+		}
+	}
+}
+' "$clean")
+
+dep_drvs=$(awk '
+{
+	if ($0 ~ /dependencies of derivation/) {
+		if (match($0, /\/nix\/store\/[^'\''" ]+\.drv/)) {
+			p = substr($0, RSTART, RLENGTH)
+			if (!seen[p]++) {
+				s = p
+				sub(/^\/nix\/store\/[^-]+-/, "", s)
+				sub(/\.drv$/, "", s)
+				print s
+			}
+		}
+	}
+}
+' "$clean")
+
+build_reason=$(awk '
+{
+	if ($0 ~ /^[[:space:]]*Reason:[[:space:]]+/) {
+		r = $0
+		sub(/^[[:space:]]*Reason:[[:space:]]+/, "", r)
+		sub(/\.[[:space:]]*$/, "", r)
+		print r
+		exit
+	}
+}
+' "$clean")
+
+# Extract generic pre-commit / prek failed hooks (`<hook_id>\t<detail>`), with no tool-specific strings.
+hook_src="$clean"
+if [ -s "$drv_logs" ]; then
+	hook_src="$drv_logs"
+fi
+
+hooks=$(awk '
+function trim(s) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", s); return s }
+function flush_hook(    d) {
+	if (cur == "") return
+	d = (diag != "" ? diag : (meta != "" ? meta : first_line))
+	if (!(cur in seen)) {
+		order[++count] = cur
+		seen[cur] = d
+	} else if (seen[cur] == "" && d != "") {
+		seen[cur] = d
+	}
+	cur = ""; diag = ""; meta = ""; first_line = ""
+}
+{
+	if ($0 ~ /^[[:space:]]*-[[:space:]]*hook id:[[:space:]]*[A-Za-z0-9._-]+/) {
+		flush_hook()
+		h = $0
+		sub(/^[[:space:]]*-[[:space:]]*hook id:[[:space:]]*/, "", h)
+		sub(/[[:space:]].*$/, "", h)
+		cur = h
+		next
+	}
+	if (cur == "") next
+
+	# End of hook block on non-indented status/phase/header lines.
+	if ($0 ~ /^[A-Za-z0-9._-]+\.\.\./ || $0 ~ /^(=== |Running phase:|For full logs, run:|warning:|error:)/) {
+		flush_hook()
+		next
+	}
+
+	t = trim($0)
+	if (t == "" || t ~ /^-[[:space:]]*(exit code|duration):/) next
+	if (t ~ /^-[[:space:]]*files were modified by this hook/) {
+		meta = "files were modified by this hook"
+		next
+	}
+	if (t ~ /^>>+[[:space:]]/) next
+
+	if (t ~ /^>[[:space:]]+[^>]/) {
+		sub(/^>[[:space:]]+/, "", t)
+		if (diag == "") diag = t
+	} else if (diag == "" && (t ~ /(error:|ERROR:|Error:|error\[|FAIL|AssertionError|panic:|\[[EW][0-9]+|:[0-9]+(:[0-9]+)?:)/)) {
+		diag = t
+	}
+	if (first_line == "") first_line = t
+}
+END {
+	flush_hook()
+	for (i = 1; i <= count; i++) {
+		h = order[i]
+		print h "\t" seen[h]
+	}
+}
+' "$hook_src")
+
+# Extract Nix root-cause errors outside `> ` derivation log blocks (excluding generic wrapper lines).
+nix_errors=$(awk '
+function trim(s) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", s); return s }
+{
+	if ($0 ~ /^[[:space:]]*Last [0-9]+ log lines:[[:space:]]*$/) { in_log = 1; next }
+	if (in_log) {
+		if ($0 ~ /^[[:space:]]*>/) next
+		in_log = 0
+	}
+	if ($0 ~ /^[[:space:]]*(error:|ERROR:)/) {
+		if ($0 ~ /Cannot build '\''\/nix\/store\// || $0 ~ /builder for '\''\/nix\/store\/.* failed/ || $0 ~ /dependencies of derivation .* failed/) next
+		e = trim($0)
+		if (e != "" && !seen[e]++) print e
+	}
+}
+' "$clean")
+
+# If no hooks and no Nix eval/CLI errors matched, look for generic diagnostics inside derivation logs.
+log_errors=""
+if [ -z "$hooks" ] && [ -z "$nix_errors" ] && [ -s "$drv_logs" ]; then
+	log_errors=$(awk '
+	function trim(s) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", s); return s }
+	{
+		t = trim($0)
+		if (t == "" || t ~ /^=== /) next
+		if (t ~ /^(error:|ERROR:|Error:|error\[|FAIL:|FAILED|AssertionError|panic:)/ || t ~ /:[0-9]+(:[0-9]+)?:[[:space:]]*(error|ERROR|Error)/ || t ~ /\[[EW][0-9]+\]/) {
+			if (!seen[t]++) {
+				print t
+				if (++n >= 5) exit
+			}
+		}
+	}
+	' "$drv_logs")
+fi
+
+# Combine root errors (nix_errors + fallback log_errors).
+errors="$nix_errors"
+if [ -n "$log_errors" ]; then
+	errors="${errors:+${errors}$'\n'}${log_errors}"
+fi
+
+# Helper: count non-empty lines in a string.
+line_count() {
+	if [ -z "$1" ]; then
+		echo 0
+	else
+		printf '%s\n' "$1" | wc -l | tr -d ' '
+	fi
 }
 
-attrs=$(grep -oE 'Failed attributes: .+' "$clean" | dedupe || true)
-hooks=$(grep -oE 'hook id: [A-Za-z0-9._-]+' "$clean" | sed 's/hook id: //' | sort -u | paste -sd, - || true)
+target_count=$(line_count "$targets")
+leaf_count=$(line_count "$leaf_drvs")
+hook_count=$(line_count "$hooks")
+error_count=$(line_count "$errors")
 
-# Separate actionable root-cause errors from cascading Nix wrapper/chain lines.
-wrapper_re="Cannot build '/nix/store/|builder for '/nix/store/.* failed|dependencies of derivation .* failed"
+# Build concise annotation title (include single failing target/derivation when unambiguous).
+ann_title="$title"
+if [ "$target_count" -eq 1 ]; then
+	ann_title="${title} — ${targets}"
+elif [ "$target_count" -eq 0 ] && [ "$leaf_count" -eq 1 ]; then
+	ann_title="${title} — ${leaf_drvs}"
+fi
 
-root_errors=$(
-	{
-		grep -oE 'The .+ input is [0-9]+ days old' "$clean" || true
-		grep -E '^[[:space:]]*(error:|ERROR:)' "$clean" | sed 's/^[[:space:]]*//' | grep -vE "$wrapper_re" || true
-	} | dedupe || true
-)
-
-chain_errors=$(
-	{
-		grep -oE "Cannot build '/nix/store/[^']+'" "$clean" || true
-		grep -E '^[[:space:]]*error: ' "$clean" | sed 's/^[[:space:]]*//' | grep -E "$wrapper_re" || true
-	} | dedupe || true
-)
-
-# Emit GitHub Actions workflow command with escaping.
 emit_error() {
-	local msg="$1"
+	local t="$1"
+	local msg="$2"
+	t="${t//%/%25}"
+	t="${t//$'\r'/%0D}"
+	t="${t//$'\n'/%0A}"
+	t="${t//:/%3A}"
+	t="${t//,/%2C}"
 	msg="${msg//%/%25}"
 	msg="${msg//$'\r'/%0D}"
 	msg="${msg//$'\n'/%0A}"
-	echo "::error title=${title}::${msg}"
+	echo "::error title=${t}::${msg}"
 }
 
-# Emit up to 5 annotations (staying well under GitHub's 10/step limit),
-# prioritizing hooks, attributes, and root-cause errors over wrappers.
+# Emit up to 5 combined annotations (1 per failure, staying well under GitHub's 10/step limit).
 emitted=0
 max_annotations=5
 
-if [ -n "$hooks" ] && [ "$emitted" -lt "$max_annotations" ]; then
-	emit_error "Failed hook(s): ${hooks}"
+if [ "$target_count" -gt 1 ]; then
+	joined_targets=$(printf '%s\n' "$targets" | paste -sd, - | sed 's/,/, /g')
+	emit_error "$ann_title" "Failed targets: ${joined_targets}"
 	emitted=$((emitted + 1))
 fi
 
-if [ -n "$attrs" ]; then
-	while IFS= read -r line; do
-		[ -z "$line" ] && continue
+if [ -n "$hooks" ]; then
+	while IFS=$'\t' read -r h detail; do
+		[ -z "$h" ] && continue
 		[ "$emitted" -ge "$max_annotations" ] && break
-		emit_error "$line"
+		if [ -n "$detail" ]; then
+			emit_error "$ann_title" "${h}: ${detail}"
+		else
+			emit_error "$ann_title" "Failed hook: ${h}"
+		fi
 		emitted=$((emitted + 1))
-	done <<<"$attrs"
+	done <<<"$hooks"
 fi
 
-if [ -n "$root_errors" ]; then
+if [ -n "$errors" ]; then
 	while IFS= read -r line; do
 		[ -z "$line" ] && continue
 		[ "$emitted" -ge "$max_annotations" ] && break
-		emit_error "$line"
+		emit_error "$ann_title" "$line"
 		emitted=$((emitted + 1))
-	done <<<"$root_errors"
-fi
-
-if [ "$emitted" -eq 0 ] && [ -n "$chain_errors" ]; then
-	while IFS= read -r line; do
-		[ -z "$line" ] && continue
-		[ "$emitted" -ge "$max_annotations" ] && break
-		emit_error "$line"
-		emitted=$((emitted + 1))
-	done <<<"$chain_errors"
+	done <<<"$errors"
 fi
 
 if [ "$emitted" -eq 0 ]; then
-	emit_error "Command exited with code ${rc}"
+	if [ "$target_count" -eq 1 ] || [ "$leaf_count" -eq 1 ]; then
+		emit_error "$ann_title" "${build_reason:-Command exited with code ${rc}}"
+	elif [ "$leaf_count" -gt 1 ]; then
+		joined_leaves=$(printf '%s\n' "$leaf_drvs" | paste -sd, - | sed 's/,/, /g')
+		emit_error "$ann_title" "Failed derivations: ${joined_leaves}"
+	else
+		emit_error "$ann_title" "Command exited with code ${rc}"
+	fi
 fi
+
+# Build clean collapsible detail log (prefer Nix `> ` failure logs over noisy full stdout).
+if [ -s "$drv_logs" ]; then
+	tail -n 100 "$drv_logs" >"$detail_log"
+else
+	awk '
+	/^(copying path '\''\/nix\/store\/|unpacking '\''.*'\'' into the tarball cache\.\.\.|warning: ignoring untrusted flake configuration setting|Pass '\''--accept-flake-config'\'' to trust it)/ { next }
+	{ print }
+	' "$clean" | tail -n 60 >"$detail_log"
+	if [ ! -s "$detail_log" ]; then
+		tail -n 60 "$clean" >"$detail_log"
+	fi
+fi
+detail_lines=$(wc -l <"$detail_log" | tr -d ' ')
 
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
 	{
@@ -103,56 +340,87 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
 
 		has_details=0
 
-		if [ -n "$hooks" ]; then
-			echo "- **Failed hook(s)**: ${hooks}"
+		if [ "$target_count" -eq 1 ]; then
+			echo "- **Failed target**: \`${targets}\`"
+			has_details=1
+		elif [ "$target_count" -gt 1 ]; then
+			echo "- **Failed targets**:"
+			while IFS= read -r t; do
+				[ -z "$t" ] && continue
+				echo "  - \`${t}\`"
+			done <<<"$targets"
+			has_details=1
+		elif [ "$leaf_count" -eq 1 ]; then
+			echo "- **Failed derivation**: \`${leaf_drvs}\`"
+			has_details=1
+		elif [ "$leaf_count" -gt 1 ]; then
+			echo "- **Failed derivations**:"
+			while IFS= read -r d; do
+				[ -z "$d" ] && continue
+				echo "  - \`${d}\`"
+			done <<<"$leaf_drvs"
 			has_details=1
 		fi
 
-		if [ -n "$attrs" ]; then
-			attr_count=$(printf '%s\n' "$attrs" | wc -l)
-			if [ "$attr_count" -eq 1 ]; then
-				echo "- **${attrs%%: *}**: ${attrs#*: }"
+		if [ "$hook_count" -eq 1 ]; then
+			IFS=$'\t' read -r h detail <<<"$hooks"
+			if [ -n "$detail" ]; then
+				echo "- **Failed hook**: \`${h}\`: ${detail}"
 			else
-				echo "- **Failed attributes**:"
-				while IFS= read -r line; do
-					[ -z "$line" ] && continue
-					echo "  - ${line#Failed attributes: }"
-				done <<<"$attrs"
+				echo "- **Failed hook**: \`${h}\`"
 			fi
 			has_details=1
+		elif [ "$hook_count" -gt 1 ]; then
+			echo "- **Failed hooks**:"
+			while IFS=$'\t' read -r h detail; do
+				[ -z "$h" ] && continue
+				if [ -n "$detail" ]; then
+					echo "  - \`${h}\`: ${detail}"
+				else
+					echo "  - \`${h}\`"
+				fi
+			done <<<"$hooks"
+			has_details=1
 		fi
 
-		if [ -n "$root_errors" ]; then
+		if [ "$error_count" -eq 1 ]; then
+			echo "- **Error**: ${errors}"
+			has_details=1
+		elif [ "$error_count" -gt 1 ]; then
 			echo "- **Errors**:"
 			while IFS= read -r line; do
 				[ -z "$line" ] && continue
 				echo "  - ${line}"
-			done <<<"$root_errors"
+			done <<<"$errors"
 			has_details=1
 		fi
 
-		if [ -n "$chain_errors" ]; then
-			echo "- **Cascading / derivation failures**:"
-			while IFS= read -r line; do
-				[ -z "$line" ] && continue
-				echo "  - ${line}"
-			done <<<"$chain_errors"
+		if [ -n "$dep_drvs" ]; then
+			chain=$(
+				{
+					[ -n "$leaf_drvs" ] && printf '%s\n' "$leaf_drvs"
+					printf '%s\n' "$dep_drvs"
+				} | awk '!seen[$0]++ { printf "%s`%s`", (n++ ? " → " : ""), $0 }'
+			)
+			echo "- **Failure chain**: ${chain}"
 			has_details=1
 		fi
 
 		if [ "$has_details" -eq 0 ]; then
-			echo "- **Summary**: Command exited with code ${rc}"
+			echo "- **Summary**: ${build_reason:-Command exited with code ${rc}}"
 		fi
 
-		echo ""
-		echo "<details>"
-		echo "<summary>Last 60 lines of output</summary>"
-		echo ""
-		echo '```text'
-		tail -n 60 "$clean"
-		echo '```'
-		echo ""
-		echo "</details>"
+		if [ "$detail_lines" -gt 0 ]; then
+			echo ""
+			echo "<details>"
+			echo "<summary>Failure output (${detail_lines} lines)</summary>"
+			echo ""
+			echo '````text'
+			cat "$detail_log"
+			echo '````'
+			echo ""
+			echo "</details>"
+		fi
 	} >>"$GITHUB_STEP_SUMMARY"
 fi
 
