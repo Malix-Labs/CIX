@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.2] - 2026-12-29
+
+### Bug Fixes
+
+- **ci:** fall back to dependency failure reason when leaf logs are absent (<https://github.com/Malix-Labs/CIX/commit/10982822c550936f156dafd6322eb02a039ee500>)
+
 ## [0.9.1] - 2026-12-29
 
 ### Bug Fixes
