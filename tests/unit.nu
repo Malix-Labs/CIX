@@ -215,6 +215,66 @@ assert (
 assert ($r_det.summary | str contains "- **Failure chain**: `leaf` → `top`")
 assert (not ($r_det.summary | str contains "- **Errors**:"))
 
+# 4h. Mixed multi-check failure (non-hook unit-tests + pre-commit hooks in separate blocks)
+let mixed = "❌ checks.x86_64-linux.unit-tests
+error: Cannot build '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-unit-tests.drv'.
+       Reason: builder failed with exit code 1.
+       Last 2 log lines:
+       > test_matrix ... FAILED
+       > AssertionError: expected status 200, got 500
+       For full logs, run:
+❌ checks.x86_64-linux.pre-commit
+error: Cannot build '/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-pre-commit-run.drv'.
+       Reason: builder failed with exit code 1.
+       Last 6 log lines:
+       > - hook id: rumdl
+       > - exit code: 1
+       >   docs/README.md:12:1: [MD013] Line too long
+       > - hook id: nufmt
+       > - files were modified by this hook
+       For full logs, run:
+"
+
+let r_mixed = (run-summary-case "CIX Check" $mixed 1)
+assert equal $r_mixed.annotations [
+    "::error title=CIX Check::Failed targets: checks.x86_64-linux.unit-tests, checks.x86_64-linux.pre-commit"
+    "::error title=CIX Check::unit-tests: AssertionError: expected status 200, got 500"
+    "::error title=CIX Check::rumdl: docs/README.md:12:1: [MD013] Line too long"
+    "::error title=CIX Check::nufmt: files were modified by this hook"
+]
+assert (
+    $r_mixed.summary
+    | str contains "`unit-tests`: AssertionError: expected status 200, got 500"
+)
+assert (
+    $r_mixed.summary
+    | str contains "`rumdl`: docs/README.md:12:1: [MD013] Line too long"
+)
+
+# 4i. nix-fast-build prefixed logs + space-separated full-path Failed attributes + no duplicate summary
+let nfb_out = r#'"packages.x86_64-linux.other-fail"> error: Cannot build '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-other-tool.drv'.
+"packages.x86_64-linux.other-fail">        Reason: builder failed with exit code 1.
+"packages.x86_64-linux.other-fail">        Last 1 log lines:
+"packages.x86_64-linux.other-fail">        > ERROR: config validation failed
+"packages.x86_64-linux.top"> error: Cannot build '/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-leaf-lib.drv'.
+"packages.x86_64-linux.top">        Reason: builder failed with exit code 1.
+"packages.x86_64-linux.top">        Last 1 log lines:
+"packages.x86_64-linux.top">        > error[E0308]: mismatched types
+"packages.x86_64-linux.top"> error: Cannot build '/nix/store/cccccccccccccccccccccccccccccccc-top-app.drv'.
+"packages.x86_64-linux.top">        Reason: 1 dependency failed.
+ERROR:nix_fast_build:BUILD: 0 successes, 2 failures
+ERROR:nix_fast_build:Failed attributes: /abs/flake#."packages.x86_64-linux.other-fail" /abs/flake#."packages.x86_64-linux.top"
+INFO:nix_fast_build.report:CI summary written to /tmp/summary
+'#
+
+let r_nfb = (run-summary-case "CIX Build (x86_64-linux)" $nfb_out 1)
+assert equal $r_nfb.annotations [
+    "::error title=CIX Build (x86_64-linux)::Failed targets: packages.x86_64-linux.other-fail, packages.x86_64-linux.top"
+    "::error title=CIX Build (x86_64-linux)::other-tool: ERROR: config validation failed"
+    "::error title=CIX Build (x86_64-linux)::leaf-lib: error[E0308]: mismatched types"
+]
+assert equal $r_nfb.summary ""
+
 # 5. resolve-target: expands local directories to absolute paths, leaves remote flake refs untouched
 assert ((resolve-target ".") | str starts-with "/")
 assert ((resolve-target "scripts") | str starts-with "/")
