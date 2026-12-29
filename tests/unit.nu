@@ -257,4 +257,17 @@ assert equal $r_je [
     "::error file=cix-fixtures/eval-error/flake.nix,line=15,col=21,title=CIX Build (x86_64-linux)::error: attribute 'doesNotExist' missing"
 ]
 
+# 7c. Build failure where leaf logs were evicted (only `Reason: N dependencies failed.` survived)
+let junit_evicted = r#'<testsuites><testsuite name=".#" tests="1" failures="1" skipped="0">
+  <testcase classname="Build" name="&quot;nixosConfigurations.malix-legion-nixos&quot;" time="16756.0">
+    <failure message="build exited with 1" type="BuildFailure">error: Cannot build '/nix/store/k5r548qlx00cld5gw6sy1i8w73y94imw-nixos-system-malix-legion-nixos.drv'.
+       Reason: 2 dependencies failed.</failure>
+  </testcase>
+</testsuite></testsuites>'#
+
+let r_evicted = (parse-junit-report $junit_evicted "CIX Build (x86_64-linux)" --exit-code 1)
+assert equal $r_evicted [
+    "::error title=CIX Build (x86_64-linux) — nixosConfigurations.malix-legion-nixos::2 dependencies failed"
+]
+
 print "All CIX unit tests passed."

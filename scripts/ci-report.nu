@@ -110,14 +110,18 @@ export def extract-log-details [log_text: string] {
         $clean_text | lines | each { str trim --right --char "\r" }
     }
 
-    let reason = (
+    let all_reasons = (
         $clean_text
         | lines
         | each {|l| $l | parse --regex '^\s*Reason:\s+(?P<r>.+?)\.?\s*$' }
         | flatten
-        | where {|row| not ($row.r =~ 'dependenc(y|ies) failed') }
-        | get -o 0.r
-        | default ""
+        | get r
+    )
+    let reason = (
+        $all_reasons
+        | where {|r| not ($r =~ 'dependenc(y|ies) failed') }
+        | get -o 0
+        | default ($all_reasons | get -o 0 | default "")
     )
 
     let diag_re = '(error:|ERROR:|Error:|error\[|FAIL:|FAILED|AssertionError|panic:|\[[EW][0-9]+|:[0-9]+(:[0-9]+)?:)'
