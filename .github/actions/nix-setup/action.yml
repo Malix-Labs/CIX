@@ -16,6 +16,9 @@ inputs:
   secret_env:
     description: "Optional KEY=VALUE lines of secret env vars to mask, export, and list keys for"
     default: ""
+  summarize:
+    description: "Whether to add the Determinate Nix build summary and timeline chart to the job summary (boolean string)"
+    default: true
 
 outputs:
   keys:
@@ -30,6 +33,7 @@ runs:
     - uses: DeterminateSystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25 # v22
       with:
         github-token: ${{ env.GITHUB_TOKEN || github.token }}
+        summarize: ${{ inputs.summarize }}
         extra-conf: |
           extra-experimental-features = configurable-impure-env
           ${{ inputs.extra_conf }}

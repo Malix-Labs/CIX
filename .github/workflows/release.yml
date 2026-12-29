@@ -44,6 +44,8 @@ jobs:
           token: ${{ steps.app-token.outputs.token || github.token }}
 
       - uses: $/.github/actions/nix-setup
+        with:
+          summarize: false
 
       - name: "Bump version, update changelog, and publish release"
         env:
