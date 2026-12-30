@@ -1,0 +1,2 @@
+ref = "release/malix"
+exclude = [".github/workflows"]
