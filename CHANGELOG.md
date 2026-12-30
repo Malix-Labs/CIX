@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0] - 2026-12-30
+
+### Features
+
+- **release:** emit workflow outputs and add .envrc.local (<https://github.com/Malix-Labs/CIX/commit/156b26988820917598f644493410c75518f09622>)
+- **release:** emit released and tag workflow outputs (<https://github.com/Malix-Labs/CIX/commit/da79ff96d57320caa14b6f01ff7d223630539f7e>)
+
 ## [0.9.2] - 2026-12-29
 
 ### Bug Fixes
