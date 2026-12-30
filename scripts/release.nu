@@ -79,7 +79,7 @@ def main [--dry-run] {
     }
 
     let branch = detect-default-branch
-    git push origin $"HEAD:($branch)" $tag
+    git push --atomic origin $"HEAD:($branch)" $tag
 
     # Forge-specific step: replace with the target forge CLI when migrating off GitHub.
     let notes = (mktemp --suffix .md)
