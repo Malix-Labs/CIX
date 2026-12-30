@@ -62,6 +62,7 @@ jobs:
         with:
           working_directory: ${{ inputs.working-directory }}
           extra_conf: ${{ inputs.extra-conf }}
+          summarize: false
       - id: plan
         uses: $/.github/actions/cix-plan
         with:

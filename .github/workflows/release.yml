@@ -12,6 +12,13 @@ on: # arbitre ignore=concurrency-limits
         required: false
         type: string
         default: ""
+    outputs:
+      released:
+        description: "Whether a new release tag was created and published"
+        value: ${{ jobs.release.outputs.released }}
+      tag:
+        description: "Created release tag (empty when no release was published)"
+        value: ${{ jobs.release.outputs.tag }}
 
 concurrency:
   group: "release"
@@ -27,6 +34,9 @@ jobs:
     environment: ${{ inputs.environment }}
     permissions:
       contents: write # arbitre ignore=excessive-permissions
+    outputs:
+      released: ${{ steps.release.outputs.released }}
+      tag: ${{ steps.release.outputs.tag }}
     steps:
       - name: "Mint GitHub App token"
         id: app-token
@@ -44,8 +54,11 @@ jobs:
           token: ${{ steps.app-token.outputs.token || github.token }}
 
       - uses: $/.github/actions/nix-setup
+        with:
+          summarize: false
 
       - name: "Bump version, update changelog, and publish release"
+        id: release
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token || github.token }}

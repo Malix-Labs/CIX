@@ -13,8 +13,5 @@ jobs:
       contents: write
       pull-requests: write
     if: ${{ !github.event.repository.is_template }}
-    uses: Malix-Labs/remplate/.github/workflows/sync.yml@v0.2.1
-    with:
-      ref: release/malix
-      exclude: .github/workflows
+    uses: Malix-Labs/remplate/.github/workflows/sync.yml@v0.3.0
     secrets: inherit # zizmor: ignore[secrets-inherit]
