@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.10.1] - 2026-12-30
+
+### Bug Fixes
+
+- **release:** push branch and tag atomically to prevent orphan tags (<https://github.com/Malix-Labs/CIX/commit/73499b8f1914d41ce29e94c561bf7364df1daae2>)
+
 ## [0.10.0] - 2026-12-30
 
 ### Features
