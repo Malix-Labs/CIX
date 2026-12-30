@@ -15,6 +15,12 @@ def detect-default-branch [] {
     error make {msg: "Could not determine target branch to push."}
 }
 
+def write-output [key: string, value: string] {
+    if ($env.GITHUB_OUTPUT? | default "" | is-not-empty) {
+        $"($key)=($value)\n" | save --append $env.GITHUB_OUTPUT
+    }
+}
+
 def main [--dry-run] {
     let sys = nix eval --raw --impure --expr builtins.currentSystem | str trim
     let enabled = (
@@ -22,6 +28,8 @@ def main [--dry-run] {
     )
     if $enabled.exit_code != 0 or ($enabled.stdout | str trim) != "true" {
         print "Releases disabled (set templateNix.release.enable = true in flake.nix); skipping."
+        write-output "released" "false"
+        write-output "tag" ""
         return
     }
 
@@ -37,6 +45,8 @@ def main [--dry-run] {
     let check = cog ...$cog_args bump --auto --dry-run | complete
     if $check.exit_code != 0 {
         print "No releasable commits since latest tag; skipping release."
+        write-output "released" "false"
+        write-output "tag" ""
         return
     }
 
@@ -56,11 +66,15 @@ def main [--dry-run] {
     let next_tag = git describe --tags --abbrev=0 | complete
     if $next_tag.exit_code != 0 {
         print "No tag found after cog bump; skipping release."
+        write-output "released" "false"
+        write-output "tag" ""
         return
     }
     let tag = $next_tag.stdout | str trim
     if $tag == $prev {
         print $"No new tag created \(still ($tag)\); skipping release."
+        write-output "released" "false"
+        write-output "tag" ""
         return
     }
 
@@ -77,4 +91,6 @@ def main [--dry-run] {
         error make {msg: $err.msg}
     }
     rm --force $notes
+    write-output "released" "true"
+    write-output "tag" $tag
 }
