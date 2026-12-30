@@ -1,2 +1,2 @@
 ref = "release/malix"
-exclude = [".github/workflows"]
+exclude = [".github/workflows", "flake.lock"]
