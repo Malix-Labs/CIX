@@ -60,6 +60,23 @@ Garbage-collects the `Mic92/hestia` GitHub Actions cache on schedule,
 `workflow_run` completion of `Build`, `workflow_dispatch`, or `workflow_call`
 (callers must grant `actions: write`).
 
+### `release.yml`
+
+Bumps the SemVer version with `cocogitto`, updates `CHANGELOG.md` via
+`git-cliff`, pushes the commit and tag atomically, and publishes a GitHub
+Release. Exposes `outputs.released` and `outputs.tag`.
+
+Because GitHub suppresses downstream `push` workflows for tags pushed with
+`GITHUB_TOKEN`, repos that deploy or publish on `v*` tags have two options:
+
+- **Option A (GitHub App token):** pass `with.environment` containing
+	`CLIENT_ID` and `USER_ID` variables plus the `PRIVATE_KEY` secret (and
+	`secrets: inherit`), so tag pushes fire `on: push: tags: ['v*']` workflows
+	natively.
+- **Option B (no GitHub App):** chain downstream `workflow_call` jobs off
+	`outputs.released` and `outputs.tag`
+	(`needs: release`, `if: needs.release.outputs.released == 'true'`).
+
 ## Composite Actions
 
 - `nix-setup` (`.github/actions/nix-setup`): optional `Nix-Reclaim`
